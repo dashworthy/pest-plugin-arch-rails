@@ -25,6 +25,7 @@ classes.
 | a controller | `toUseFormRequests()` |
 | an API controller | `toReturnJsonResources()` |
 | a permission, or a new `Gate::allows()` check | `expect($permissionNames)->toMatchGateAbilities($directories)` |
+| a permission checked with a model (`Gate::allows('x', $project)`) | `expect($permissionNames)->toMatchGateAbilities($directories, withArguments: true)` |
 | a class in a module | `toUseApprovedDirectories($directories, beneath: $modules)` |
 | a class in a module directory with a naming suffix | `toUseDirectorySuffixes($suffixes, beneath: $modules)` |
 | a rule that every class in a layer has a test | `toHaveTests($map)` |
@@ -127,7 +128,8 @@ narrow the layer with `->ignoring(...)`.
   enum `->value` are read). Pass it to `toMatchGateAbilities()` as
   `$alsoChecked` rather than deleting the permission.
 - A check with a model argument (`->can('update', $post)`) is a policy check
-  and is left out of permission matching.
+  and is left out of permission matching, unless `withArguments: true` asks
+  for it.
 - Validation inside a closure within a controller action is not read by
   `toUseFormRequests()`.
 - Configuration mistakes in a rule (a `**` wildcard, an empty suffix, an

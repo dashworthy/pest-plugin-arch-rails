@@ -25,6 +25,21 @@ describe('policy checks', function () {
     it('leaves a Blade policy check out of permission matching', function () {
         expect(GateAbilities::inBlade("@can('view', \$post) @endcan @canany(['a', 'b'], \$post) @endcanany"))->toBe([]);
     });
+
+    it('reads a check with a model when asked to', function () {
+        expect(GateAbilities::inCode('$user->can("update", $post); Gate::allows("view", $post); $route->middleware("can:delete,post"); $this->authorize("edit", $post);', withArguments: true))
+            ->toEqualCanonicalizing(['update', 'view', 'delete', 'edit']);
+    });
+
+    it('reads a Blade check with a model when asked to', function () {
+        expect(GateAbilities::inBlade("@can('view', \$post) @endcan @canany(['a', 'b'], \$post) @endcanany", withArguments: true))
+            ->toBe(['view', 'a', 'b']);
+    });
+
+    it('still reads a check without a model when asked for those with one', function () {
+        expect(GateAbilities::inCode("Gate::allows('index'); Gate::allows('view', \$post);", withArguments: true))->toBe(['index', 'view'])
+            ->and(GateAbilities::inBlade("@can('index') @endcan @can('view', \$post) @endcan", withArguments: true))->toBe(['index', 'view']);
+    });
 });
 
 describe('check forms', function () {
@@ -44,6 +59,27 @@ describe('check forms', function () {
             'controller_authorize', 'for_user_authorize', 'for_user_allows', 'for_user_denies', 'can_any_one',
             'can_any_two', 'middleware_using', 'attribute_ability',
         ]);
+    });
+
+    it('reads Route::can() on a route group, however the facade is named', function () {
+        $code = <<<'PHP'
+            Route::can('group_ability')->group(fn () => null);
+            \Illuminate\Support\Facades\Route::can('qualified_ability');
+            PHP;
+
+        expect(GateAbilities::inCode($code))->toBe(['group_ability', 'qualified_ability'])
+            ->and(GateAbilities::inCode("use Illuminate\\Support\\Facades\\Route as R; R::can('aliased_ability');"))->toBe(['aliased_ability']);
+    });
+
+    it('leaves Route::can() with a model out unless asked for checks with one', function () {
+        $code = "Route::can('update', 'post')->group(fn () => null);";
+
+        expect(GateAbilities::inCode($code))->toBe([])
+            ->and(GateAbilities::inCode($code, withArguments: true))->toBe(['update']);
+    });
+
+    it('does not count can() on a class that merely ends in Route', function () {
+        expect(GateAbilities::inCode("MyRoute::can('not_a_route');"))->toBe([]);
     });
 
     it('does not crash on a first-class callable check', function () {

@@ -24,5 +24,7 @@ it('reads the abilities authorize() decides on', function () {
 it('reads every php file beneath the directories', function () {
     $directory = dirname(__DIR__).'/Fixtures/Gate';
 
-    expect(GateAbilities::inDirectories([$directory]))->toEqualCanonicalizing(['widgets_index', 'widgets_show', 'gadgets_index']);
+    expect(GateAbilities::inDirectories([$directory]))->toEqualCanonicalizing(['widgets_index', 'widgets_show', 'gadgets_index'])
+        ->and(GateAbilities::inDirectories([$directory], withArguments: true))
+        ->toEqualCanonicalizing(['widgets_index', 'widgets_show', 'gadgets_index', 'widgets_update', 'widgets_archive']);
 });

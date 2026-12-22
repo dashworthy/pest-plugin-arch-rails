@@ -14,10 +14,13 @@ final readonly class GateAbilityInspector
      * @param  array<int, string>  $directories  Where to look for Gate::allows() calls.
      * @param  array<int, string>  $alsoChecked  Abilities checked in ways source cannot show, such as names built at
      *                                           runtime or checked by a package.
+     * @param  bool  $withArguments  Whether a check that passes a model or other argument after the ability counts,
+     *                               for an app whose permissions are abilities that take a model.
      */
     public function __construct(
         private array $directories,
         private array $alsoChecked = [],
+        private bool $withArguments = false,
     ) {}
 
     /**
@@ -34,7 +37,7 @@ final readonly class GateAbilityInspector
             }
         }
 
-        $inSource = GateAbilities::inDirectories($this->directories);
+        $inSource = GateAbilities::inDirectories($this->directories, $this->withArguments);
         $checked = array_unique([...$inSource, ...$this->alsoChecked]);
         $failures = [];
 

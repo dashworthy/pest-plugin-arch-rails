@@ -33,9 +33,10 @@ expect()->extend('toAuthorizeWithGate', function (?Closure $expectedAbility = nu
  |
  | $directories: where to look for Gate::allows() calls.
  | $alsoChecked: abilities checked in ways source cannot show.
+ | $withArguments: count checks that pass a model or other argument too.
  */
-expect()->extend('toMatchGateAbilities', function (array $directories, array $alsoChecked = []): Expectation {
-    $failures = (new GateAbilityInspector($directories, $alsoChecked))((array) $this->value);
+expect()->extend('toMatchGateAbilities', function (array $directories, array $alsoChecked = [], bool $withArguments = false): Expectation {
+    $failures = (new GateAbilityInspector($directories, $alsoChecked, $withArguments))((array) $this->value);
 
     Assert::assertTrue(
         $failures === [],

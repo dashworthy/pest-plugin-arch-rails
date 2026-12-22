@@ -29,6 +29,23 @@ it('reports a checked ability no permission backs', function () {
     ]);
 });
 
+it('leaves the checks that pass a model out by default', function () {
+    $inspect = new GateAbilityInspector(gateFixtures());
+
+    expect($inspect(['widgets_index', 'widgets_show', 'gadgets_index', 'widgets_update']))->toBe([
+        "Permission 'widgets_update' exists, but nothing checks it. Check it where it is needed, or remove the permission.",
+    ]);
+});
+
+it('matches the checks that pass a model when asked to', function () {
+    $inspect = new GateAbilityInspector(gateFixtures(), withArguments: true);
+
+    expect($inspect(['widgets_index', 'widgets_show', 'gadgets_index', 'widgets_update', 'widgets_archive']))->toBe([])
+        ->and($inspect(['widgets_index', 'widgets_show', 'gadgets_index', 'widgets_update']))->toBe([
+            "The code checks the ability 'widgets_archive', but no such permission exists, so it can never be granted. Add the permission, or fix the ability name.",
+        ]);
+});
+
 it('counts an ability checked at runtime as used', function () {
     $inspect = new GateAbilityInspector(gateFixtures(), ['widgets_export']);
 
