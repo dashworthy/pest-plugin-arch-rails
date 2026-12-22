@@ -67,6 +67,11 @@ describe('toMatchGateAbilities', function () {
             });
     });
 
+    it('matches the checks that pass a model when asked to', function () {
+        expect(['widgets_index', 'widgets_show', 'gadgets_index', 'widgets_update', 'widgets_archive'])
+            ->toMatchGateAbilities([dirname(__DIR__).'/Fixtures/Gate'], withArguments: true);
+    });
+
     it('chains like any other expectation', function () {
         expect(['widgets_index', 'widgets_show', 'gadgets_index'])
             ->toMatchGateAbilities([dirname(__DIR__).'/Fixtures/Gate'])
