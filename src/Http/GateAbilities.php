@@ -8,6 +8,7 @@ use BackedEnum;
 use Closure;
 use Dashworthy\PestPluginArchRails\Core\MethodSource;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Route;
 use PhpParser\Node;
 use PhpParser\Node\Arg;
 use PhpParser\Node\Attribute;
@@ -49,18 +50,21 @@ use Throwable;
  *
  * A check is any of: Gate::allows/denies/check/authorize/inspect/any/none, the same methods on Gate::forUser($user),
  * a can()/cannot()/cant()/canAny() method call on any object, $this->authorize() and $this->authorizeForUser(), the
- * #[Authorize] attribute, Authorize::using() and a 'can:ability' middleware string. Blade views cannot be parsed as
- * PHP, so they are scanned as text (Blade comments removed) for @can, @cannot, @canany, their @else forms and Gate
- * calls.
+ * #[Authorize] attribute, Authorize::using(), Route::can() on a route group and a 'can:ability' middleware string.
+ * Blade views cannot be parsed as PHP, so they are scanned as text (Blade comments removed) for Gate calls and the
+ * directives @can, @cannot, @canany and their @else forms.
  *
  * The ability may be a string literal, an array of them, a class constant or an enum case's ->value; constants and
  * enum cases are resolved by loading the class. A check given a model or other argument after the ability is a policy
- * check, not a permission, so it is left out of permission matching entirely. An ability built at runtime cannot be
- * read from source, so whoever needs it must pass it in by other means.
+ * check, not a permission, so it is left out of permission matching, unless the caller asks for checks with arguments
+ * too: an app whose abilities take a model, such as a project, still matches them against its list. An ability built
+ * at runtime cannot be read from source, so whoever needs it must pass it in by other means.
  */
 final class GateAbilities
 {
     private const string GATE = Gate::class;
+
+    private const string ROUTE = Route::class;
 
     private const array GATE_METHODS = ['allows', 'denies', 'check', 'authorize', 'inspect', 'any', 'none'];
 
@@ -72,34 +76,36 @@ final class GateAbilities
     private const string BLADE_PATTERN = '/(?:@(?:can|cannot|canany|elsecan|elsecannot|elsecanany)|Gate::(?:allows|denies|check|authorize|inspect|any|none))\s*\(\s*(\[[^\]]*\]|\'(?:[^\'\\\\]|\\\\.)*\'|"(?:[^"\\\\]|\\\\.)*")\s*([,)]?)/';
 
     /**
-     * Permission abilities checked in a PHP file's contents or in a bare code snippet (which gets an opening tag).
+     * Permission abilities checked in a PHP file's contents or in a bare code snippet (which gets an opening tag), and,
+     * with $withArguments, the abilities of checks that pass a model or other argument too.
      *
      * @return array<int, string>
      */
-    public static function inCode(string $code): array
+    public static function inCode(string $code, bool $withArguments = false): array
     {
         if (stripos($code, '<?') === false) {
             $nodes = MethodSource::parseCode('<?php '.$code);
 
-            return self::inNodes($nodes === [] ? MethodSource::parseCode('<?php '.$code.';') : $nodes);
+            return self::inNodes($nodes === [] ? MethodSource::parseCode('<?php '.$code.';') : $nodes, $withArguments);
         }
 
-        return self::inNodes(MethodSource::parseCode($code));
+        return self::inNodes(MethodSource::parseCode($code), $withArguments);
     }
 
     /**
-     * Permission abilities checked in a Blade view, read as text.
+     * Permission abilities checked in a Blade view, read as text, and, with $withArguments, the abilities of checks that
+     * pass a model or other argument too.
      *
      * @return array<int, string>
      */
-    public static function inBlade(string $code): array
+    public static function inBlade(string $code, bool $withArguments = false): array
     {
         $code = (string) preg_replace('/\{\{--.*?--\}\}/s', '', $code);
         preg_match_all(self::BLADE_PATTERN, $code, $matches, PREG_SET_ORDER);
         $abilities = [];
 
         foreach ($matches as $match) {
-            if ($match[2] === ',') {
+            if ($match[2] === ',' && ! $withArguments) {
                 continue;
             }
 
@@ -181,12 +187,13 @@ final class GateAbilities
     }
 
     /**
-     * Permission abilities checked anywhere in the PHP files beneath the directories, outside any vendor directory.
+     * Permission abilities checked anywhere in the PHP files beneath the directories, outside any vendor directory, and,
+     * with $withArguments, the abilities of checks that pass a model or other argument too.
      *
      * @param  array<int, string>  $directories
      * @return array<int, string>
      */
-    public static function inDirectories(array $directories): array
+    public static function inDirectories(array $directories, bool $withArguments = false): array
     {
         $abilities = [];
 
@@ -212,7 +219,9 @@ final class GateAbilities
                     continue;
                 }
 
-                $found = str_ends_with($path, '.blade.php') ? self::inBlade($code) : self::inNodes(MethodSource::parseCode($code));
+                $found = str_ends_with($path, '.blade.php')
+                    ? self::inBlade($code, $withArguments)
+                    : self::inNodes(MethodSource::parseCode($code), $withArguments);
                 $abilities = [...$abilities, ...$found];
             }
         }
@@ -258,7 +267,7 @@ final class GateAbilities
     private static function isCheck(Node $node): bool
     {
         if ($node instanceof StaticCall) {
-            return self::isGateCall($node) || self::isAuthorizeUsing($node);
+            return self::isGateCall($node) || self::isAuthorizeUsing($node) || self::isRouteCan($node);
         }
 
         if (! $node instanceof MethodCall && ! $node instanceof NullsafeMethodCall) {
@@ -280,6 +289,16 @@ final class GateAbilities
     private static function isGateCall(StaticCall $call): bool
     {
         return self::isGateClass($call) && in_array(self::methodName($call), self::GATE_METHODS, true);
+    }
+
+    /**
+     * Route::can() on a route group, which gives each route in it Laravel's can middleware.
+     */
+    private static function isRouteCan(StaticCall $call): bool
+    {
+        return $call->class instanceof Name
+            && in_array(ltrim($call->class->toString(), '\\'), [self::ROUTE, 'Route'], true)
+            && self::methodName($call) === 'can';
     }
 
     private static function isAuthorizeUsing(StaticCall $call): bool
@@ -318,9 +337,9 @@ final class GateAbilities
      * @param  array<Node>  $nodes
      * @return array<int, string>
      */
-    private static function inNodes(array $nodes): array
+    private static function inNodes(array $nodes, bool $withArguments): array
     {
-        $visitor = new class(self::permissionsOf(...)) extends NodeVisitorAbstract
+        $visitor = new class(self::permissionsOf(...), $withArguments) extends NodeVisitorAbstract
         {
             /** @var list<?string> */
             private array $classes = [];
@@ -328,8 +347,8 @@ final class GateAbilities
             /** @var list<string> */
             public array $abilities = [];
 
-            /** @param Closure(Node, ?string): array<int, string> $permissionsOf */
-            public function __construct(private readonly Closure $permissionsOf) {}
+            /** @param Closure(Node, ?string, bool): array<int, string> $permissionsOf */
+            public function __construct(private readonly Closure $permissionsOf, private readonly bool $withArguments) {}
 
             public function enterNode(Node $node): null
             {
@@ -337,12 +356,14 @@ final class GateAbilities
                     $this->classes[] = $node->namespacedName?->toString();
                 }
 
-                if ($node instanceof String_ && preg_match('/^can:([^,]+)$/', $node->value, $match) === 1) {
+                $middleware = $this->withArguments ? '/^can:([^,]+)(?:,.*)?$/s' : '/^can:([^,]+)$/';
+
+                if ($node instanceof String_ && preg_match($middleware, $node->value, $match) === 1) {
                     $this->abilities[] = $match[1];
                 }
 
                 $self = $this->classes === [] ? null : $this->classes[array_key_last($this->classes)];
-                $this->abilities = [...$this->abilities, ...($this->permissionsOf)($node, $self)];
+                $this->abilities = [...$this->abilities, ...($this->permissionsOf)($node, $self, $this->withArguments)];
 
                 return null;
             }
@@ -363,17 +384,22 @@ final class GateAbilities
     }
 
     /**
-     * The permissions a node checks, or none when it is not a check.
+     * The permissions a node checks, with the abilities of a check that passes arguments when $withArguments, or none
+     * when it is not a check.
      *
      * @return array<int, string>
      */
-    private static function permissionsOf(Node $node, ?string $self): array
+    private static function permissionsOf(Node $node, ?string $self, bool $withArguments): array
     {
         $isCheck = self::isCheck($node) || ($node instanceof Attribute && self::isAuthorizeName($node->name));
 
-        return $isCheck && ($node instanceof StaticCall || $node instanceof MethodCall || $node instanceof NullsafeMethodCall || $node instanceof Attribute)
-            ? self::abilitiesOf($node, $self)[0]
-            : [];
+        if (! $isCheck || ! ($node instanceof StaticCall || $node instanceof MethodCall || $node instanceof NullsafeMethodCall || $node instanceof Attribute)) {
+            return [];
+        }
+
+        [$permissions, $policy] = self::abilitiesOf($node, $self);
+
+        return $withArguments ? [...$permissions, ...$policy] : $permissions;
     }
 
     /**

@@ -114,8 +114,8 @@ directories, outside any `vendor` directory:
   also through `Gate::forUser($user)`;
 - `->can()`, `->cannot()`, `->cant()` and `->canAny()` on any object;
 - `$this->authorize()` and `$this->authorizeForUser()` in controllers;
-- `'can:...'` middleware strings, and the `#[Authorize('...')]` attribute or
-  `Authorize::using('...')`;
+- `'can:...'` middleware strings, `Route::can('...')` on a route group, and the
+  `#[Authorize('...')]` attribute or `Authorize::using('...')`;
 - in Blade views, `@can`, `@cannot`, `@canany`, `@elsecan`, `@elsecanany` and
   `@elsecannot`.
 
@@ -125,8 +125,20 @@ at once. Comments, including Blade `{{-- --}}` comments, never count.
 
 A check that passes a model or other argument after the ability, such as
 `->can('update', $post)`, `@can('view', $post)` or `'can:update,post'`, is a
-policy check, not a permission. It is left out of permission matching
-entirely.
+policy check, not a permission. It is left out of permission matching by
+default.
+
+An app whose permissions are abilities that take a model, such as a project
+whose members' roles grant them, passes `withArguments: true`. Checks that pass
+a model then count too, so each of those abilities must be checked somewhere
+and backed by a permission, like any other:
+
+```php
+test('project permissions and gate checks agree', function () {
+    expect(array_column(ProjectPermission::cases(), 'value'))
+        ->toMatchGateAbilities([app_path()], withArguments: true);
+});
+```
 
 Pass abilities the source cannot show, such as names built at runtime or
 checked by a package, as `$alsoChecked`.
