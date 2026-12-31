@@ -46,3 +46,15 @@ namespace Illuminate\Foundation\Validation {
         }
     }
 }
+
+namespace Illuminate\Validation {
+    if (! class_exists(ValidationException::class)) {
+        class ValidationException extends \Exception
+        {
+            public static function withMessages(array $messages): static
+            {
+                return new static('The given data was invalid.');
+            }
+        }
+    }
+}
