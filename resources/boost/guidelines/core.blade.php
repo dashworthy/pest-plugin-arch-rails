@@ -6,8 +6,9 @@ Pest expectations, grouped by area:
 - Messaging: `toBeQueued`, `toBeQueuedAfterCommit`, `toBeSync`,
   `toDeclareNotificationChannels`, `toUseMarkdownMailTemplates`
 - Models: `toMatchTableName`, `toGuardMassAssignment`
-- Http: `toAuthorizeWithGate`, `toUseFormRequests`, `toUseResourceVerbs`,
-  `toReturnJsonResources`, `toFetchNothing`, `toWordNothing`, `toMatchGateAbilities`
+- Http: `toAuthorizeWithGate`, `toUseFormRequests`, `toThrowNoValidationExceptions`,
+  `toUseResourceVerbs`, `toReturnJsonResources`, `toFetchNothing`, `toWordNothing`,
+  `toMatchGateAbilities`
 - Queries: `toWriteNoSql`
 - Modules: `toUseApprovedDirectories`, `toUseDirectorySuffixes`
 - Coverage: `toHaveTests`
@@ -37,6 +38,11 @@ Rules:
   it.
 - Where a `toUseFormRequests()` rule covers a controller, validate in a form
   request. Do not take a plain `Request` or call `->validate()` in the action.
+- Where a `toThrowNoValidationExceptions()` rule covers a class, refuse with
+  any other exception, such as one named for the refusal. Do not create, throw
+  or extend `ValidationException`, or call a validator's `validate()`, there.
+  Let the controller or form request catch the refusal and turn it into a
+  field's error.
 - Where a `toUseResourceVerbs()` rule covers a controller, name an invokable
   controller for a resource action, such as `StoreOrderReviewController`, and
   give a resource controller only `index()` to `destroy()`. Rename a domain
