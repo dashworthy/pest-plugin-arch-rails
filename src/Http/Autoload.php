@@ -9,6 +9,7 @@ use Dashworthy\PestPluginArchRails\Http\GateAbilityInspector;
 use Dashworthy\PestPluginArchRails\Http\GateAuthorizationInspector;
 use Dashworthy\PestPluginArchRails\Http\JsonResourceInspector;
 use Dashworthy\PestPluginArchRails\Http\ResourceFetchInspector;
+use Dashworthy\PestPluginArchRails\Http\ResourceVerbInspector;
 use Dashworthy\PestPluginArchRails\Http\ResourceWordingInspector;
 use Pest\Arch\Contracts\ArchExpectation;
 use Pest\Expectation;
@@ -61,6 +62,10 @@ expect()->extend('toUseFormRequests', function (): ArchExpectation {
  */
 expect()->extend('toReturnJsonResources', function (): ArchExpectation {
     return Rule::fromInspector($this, new JsonResourceInspector);
+});
+
+expect()->extend('toUseResourceVerbs', function (array $verbs = ResourceVerbInspector::RESOURCE_VERBS): ArchExpectation {
+    return Rule::fromInspector($this, new ResourceVerbInspector($verbs), LineFinder::declaration());
 });
 
 expect()->extend('toFetchNothing', function (): ArchExpectation {
