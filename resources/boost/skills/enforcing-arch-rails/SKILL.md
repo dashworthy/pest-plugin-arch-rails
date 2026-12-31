@@ -1,12 +1,12 @@
 ---
 name: enforcing-arch-rails
-description: Use when adding or changing a queued job, notification, mailable, Eloquent model, form request, controller, permission, module directory, or an arch test that demands test coverage, in a project that has dashworthy/pest-plugin-arch-rails installed. The package ships fourteen Pest expectations that enforce dispatch, table-naming, mass-assignment, channel, mail-template, authorization, form-request, API-resource, directory and test-coverage conventions; this skill says which verb covers which case, how to read a failure, and how to scope or exempt a class.
+description: Use when adding or changing a queued job, notification, mailable, Eloquent model, form request, controller, API resource, query or raw SQL, permission, module directory, or an arch test that demands test coverage, in a project that has dashworthy/pest-plugin-arch-rails installed. The package ships seventeen Pest expectations that enforce dispatch, table-naming, mass-assignment, channel, mail-template, authorization, form-request, API-resource, resource-shaping, SQL-placement, directory and test-coverage conventions; this skill says which verb covers which case, how to read a failure, and how to scope or exempt a class.
 ---
 
 # Enforcing architecture rules with pest-plugin-arch-rails
 
 This project has `dashworthy/pest-plugin-arch-rails` installed. It registers
-fourteen expectations onto Pest's architecture plugin. They compose with any
+seventeen expectations onto Pest's architecture plugin. They compose with any
 `arch()` chain; there is no separate DSL. `toMatchGateAbilities()` is the
 exception: its subject is the list of permission names, not a selection of
 classes.
@@ -24,6 +24,8 @@ classes.
 | a form request | `toAuthorizeWithGate()` |
 | a controller | `toUseFormRequests()` |
 | an API controller | `toReturnJsonResources()` |
+| an API resource | `toFetchNothing()` and `toWordNothing()` |
+| a query, raw SQL, a join or a union | `toWriteNoSql($allowedIn)` |
 | a permission, or a new `Gate::allows()` check | `expect($permissionNames)->toMatchGateAbilities($directories)` |
 | a permission checked with a model (`Gate::allows('x', $project)`) | `expect($permissionNames)->toMatchGateAbilities($directories, withArguments: true)` |
 | a class in a module | `toUseApprovedDirectories($directories, beneath: $modules)` |
@@ -91,6 +93,39 @@ Where a `toUseDirectorySuffixes()` rule names a directory's suffix, such as
 deeply it is nested. A class that fails it is misnamed or misplaced: rename it,
 or move it to the directory for what it is.
 
+## SQL has a home
+
+A `toWriteNoSql()` rule names, in `allowedIn`, the only classes (and their
+subclasses) that may write SQL, such as data grids, metrics and charts.
+Everywhere else:
+
+- Read through Eloquent models, relationships and the query builder's own
+  methods (`where`, `whereHas`, `withCount`, `orderBy`, `lockForUpdate`).
+- Do not use `selectRaw()`, `whereRaw()` and the other `*Raw()` and `*Sub()`
+  methods, `DB::raw()`, `DB::table()`, `new Expression()`, a query `join()` or
+  `union()`, or SQL text in a string.
+- If a query truly needs SQL, put it in a class the rule allows. Do not add a
+  new class to `allowedIn` without asking the user.
+
+## Resources shape, the controller loads, the frontend words
+
+A resource receives loaded data and returns raw values.
+
+- Under `toFetchNothing()`, load what the resource reads in the controller,
+  eager-loading relations (`$order->load('lines')`, `withCount()`), and pass
+  it in. Read relations as properties (`$this->lines`), never as calls
+  (`$this->lines()`), and call no model statics, `::query()`, `DB` or
+  `load*()`.
+- Under `toWordNothing()`, return names, ids, counts, seconds, ISO 8601 times
+  (`->toIso8601String()`) and enum values. Write sentences, plurals, labels and
+  date formats in the frontend. An enum's `->label()` and `->tone()` pass
+  unless the rule says `allowEnumLabels: false`.
+
+A failure names the method, the line and the call, such as
+*"toArray() calls ->versions(), a relationship of Spec, on line 35"*. Fix that
+line; do not move the code into a trait or helper to hide it (traits are read
+too, and a helper that queries is still a query the controller should run).
+
 ## Test coverage with `toHaveTests()`
 
 ```php
@@ -132,6 +167,12 @@ narrow the layer with `->ignoring(...)`.
   for it.
 - Validation inside a closure within a controller action is not read by
   `toUseFormRequests()`.
+- `toFetchNothing()` cannot see a model method that queries inside, a
+  relation read as a property before it is loaded, or a helper class that
+  queries. Pair it with a runtime guard such as `Model::preventLazyLoading()`
+  or a `DB::listen()` check while the resource resolves in tests.
+- `toWriteNoSql()` reads only upper-case SQL text in strings, and does not read
+  enums unless a rule selects them.
 - Configuration mistakes in a rule (a `**` wildcard, an empty suffix, an
   unknown `$skip` kind, a directory type that does not exist) throw when the
   rule is built. Fix the rule; do not wrap it.

@@ -96,6 +96,143 @@ passes cannot return a raw array, a model or a `JsonResponse`.
 - Your resource classes are recognised even where the framework is not
   installed: their parents are read from source through Composer.
 
+## API resources fetch nothing
+
+```php
+use Illuminate\Http\Resources\Json\JsonResource;
+
+arch('every API resource only shapes what it was given')
+    ->expect('App')
+    ->classes()
+    ->extending(JsonResource::class)
+    ->toFetchNothing();
+```
+
+A resource shapes data its caller already loaded. `toFetchNothing()` reads
+every method, with the closures inside it, and every trait the resource uses,
+and fails when the resource:
+
+- calls a static method on a model (`Order::find()`, `Order::where()`, even
+  `Order::statuses()`), or `::query()` on any class;
+- calls the `DB` facade for anything but a call that never queries, such as
+  `DB::listen()` (the list is in [Queries](queries.md));
+- calls `load()`, `loadMissing()`, `loadCount()`, `loadMorph()`, the other
+  `load*()` aggregates, `newQuery()`, `newModelQuery()`, `getQuery()`,
+  `toBase()`, `fresh()` or `refresh()`, on any receiver;
+- calls a relationship method with no arguments, such as
+  `$this->lines()` or `$order->user()`, whether or not `->count()`,
+  `->first()` or another terminal call follows: the call itself builds a
+  query.
+
+A relationship method is a public method of a model whose declared return type
+extends `Illuminate\Database\Eloquent\Relations\Relation`, and which
+`Model` itself does not have. The models searched are those the resource's file
+imports, its `@mixin` tag names, and its typed properties and parameters
+(closures' included) declare. A call on a parameter typed as something other
+than a model, such as `$request->user()`, or on `request()` or `auth()`, is
+not a relationship call.
+
+Reading a loaded relation as a property (`$this->lines->count()`), calling a
+model method that does not query (`$order->shipped()`), and building a nested
+resource pass.
+
+Load the data in the controller instead, eager-loading the relations the
+resource reads, and pass it in.
+
+### What static analysis cannot see
+
+- A model method that queries inside, such as `$spec->approvedVersionNumber()`
+  running `$this->versions()->max('number')`.
+- A relation read as a property before it is loaded, which lazy-loads.
+- A helper class that queries (`Figures::for($project)`), and a relationship
+  method with no declared return type.
+
+Pair the rule with a runtime guard for those. One way is a trait on each
+resource that fails a test when a query runs while it resolves:
+
+```php
+use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Support\Facades\DB;
+
+trait ShapesWithoutQueries
+{
+    public function resolve($request = null): array
+    {
+        if (! app()->runningUnitTests()) {
+            return parent::resolve($request);
+        }
+
+        $shaping = true;
+
+        DB::listen(function (QueryExecuted $query) use (&$shaping): void {
+            if ($shaping) {
+                throw new LogicException(static::class." ran a query while shaping: {$query->sql}");
+            }
+        });
+
+        try {
+            return parent::resolve($request);
+        } finally {
+            $shaping = false;
+        }
+    }
+}
+```
+
+`Model::preventLazyLoading()` in tests catches the unloaded relation property
+too.
+
+## API resources word nothing
+
+```php
+arch('every API resource returns raw data')
+    ->expect('App')
+    ->classes()
+    ->extending(JsonResource::class)
+    ->toWordNothing();
+```
+
+A resource returns raw data: names (or null), ids, counts, seconds, ISO 8601
+times and enum values. The frontend writes the words, so they can be
+translated, pluralised and restyled in one place. `toWordNothing()` reads the
+whole class, its traits included, and fails when it:
+
+- joins text with `.` or `.=`, or interpolates it (`"{$count} orders"`),
+  where the literal text has a space or an upper-case letter;
+- holds a string literal with a space or an upper-case letter, such as
+  `'Not shipped yet'` or `'Pending'`, in a method, a constant or a property
+  default;
+- calls `sprintf()`, `vsprintf()`, `number_format()`, `ucfirst()`,
+  `lcfirst()`, `ucwords()`, `__()`, `trans()` or `trans_choice()`, or
+  `implode()` or `join()` with a literal glue;
+- calls `->join()` or `->implode()` with a glue that has a space, such as a
+  collection's `->join(', ')`;
+- calls `Str::plural()`, `pluralStudly()`, `singular()`, `title()`,
+  `headline()`, `of()`, `ucfirst()`, `lcfirst()` or `apa()`, or any
+  `Illuminate\Support\Number` method;
+- formats a date for people: `->format()`, `->translatedFormat()`,
+  `->isoFormat()`, `->diffForHumans()`, `->toFormattedDateString()`,
+  `->toFormattedDayDateString()` or `->toDayDateTimeString()`.
+  `->toIso8601String()` and the other machine formats pass.
+
+A snake_case or kebab-case token such as `'in_review'` is data, and so is a
+key built as `$stage->id.':'.$visit`. Nothing counts in an array key or
+lookup, a comparison (`=== 'Pending'`), a `match` or `switch` condition, an
+attribute or a thrown exception, and text passed straight to a call that does
+not word it (`->getAttribute('Created At')`, `DB::raw('... as total')`) is that
+call's business.
+
+An enum's `->label()` and `->tone()` are words the enum keeps in one place, so
+they pass by default. Pass `allowEnumLabels: false` to count them too:
+
+```php
+arch('API resources return enum values, not labels')
+    ->expect('App\Http\Resources\Api')
+    ->classes()
+    ->extending(JsonResource::class)
+    ->toWordNothing(allowEnumLabels: false);
+```
+
 ## Every permission is checked, and every check names a permission
 
 ```php
@@ -156,3 +293,9 @@ checked by a package, as `$alsoChecked`.
   without parsing.
 - A permission listed twice is reported once. A directory that does not exist
   fails the expectation with a readable message.
+- `toFetchNothing()` and `toWordNothing()` list every violation internally
+  and report the first, by line, pointing the arch failure at it. A violation
+  in a trait names the trait and its line, and points at the class.
+- `toWordNothing()` cannot tell words from data that happens to contain a
+  space or a capital, such as a literal passed to a closure that is not a call
+  argument. Move such a value into a constant on another class, or pass it in.
