@@ -56,7 +56,7 @@ final readonly class ClassMember
      * @param  callable(Node, list<Node>): ?string  $describe
      * @return list<array{string, int}>
      */
-    public function violations(callable $describe): array
+    public function leftmostViolationPerLine(callable $describe): array
     {
         $visitor = new class($describe) extends NodeVisitorAbstract
         {

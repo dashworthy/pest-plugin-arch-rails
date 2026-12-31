@@ -15,7 +15,7 @@ use Throwable;
  */
 final class MassAssignmentInspector implements Inspector
 {
-    public const string NOT_A_MODEL = 'Expecting an Eloquent model, but this class is not one. Narrow the selection with ->extending(Illuminate\Database\Eloquent\Model::class).';
+    public const string NOT_A_MODEL = 'Expecting an Eloquent model, but this class is not one. Narrow the selection with ->extending('.Model::class.'::class).';
 
     public const string UNGUARDED = 'Expecting the model to restrict mass assignment, but it declares an empty $guarded with no $fillable allow-list, unguarding every attribute. Add a $fillable allow-list, or remove the empty $guarded declaration to rely on the fully guarded default.';
 

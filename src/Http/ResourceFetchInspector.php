@@ -53,7 +53,7 @@ final readonly class ResourceFetchInspector implements LocatingInspector
     /**
      * @var list<string>
      */
-    private const array NOT_MODELS = ['auth', 'request'];
+    private const array NON_MODEL_FUNCTIONS = ['auth', 'request'];
 
     public function __invoke(ObjectDescription $object): ?string
     {
@@ -68,7 +68,7 @@ final readonly class ResourceFetchInspector implements LocatingInspector
         $findings = [];
 
         foreach ($members as $member) {
-            $violations = $member->violations(
+            $violations = $member->leftmostViolationPerLine(
                 fn (Node $node, array $ancestors): ?string => $this->describe($node, $ancestors, $class, $relations),
             );
 
@@ -150,7 +150,7 @@ final readonly class ResourceFetchInspector implements LocatingInspector
     private function isNotAModel(Expr $receiver, array $ancestors): bool
     {
         if ($receiver instanceof FuncCall) {
-            return $receiver->name instanceof Name && in_array($receiver->name->toLowerString(), self::NOT_MODELS, true);
+            return $receiver->name instanceof Name && in_array($receiver->name->toLowerString(), self::NON_MODEL_FUNCTIONS, true);
         }
 
         if (! $receiver instanceof Variable || ! is_string($receiver->name)) {

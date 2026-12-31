@@ -40,7 +40,7 @@ final class RelationMethods
         $relations = [];
 
         foreach (self::models($class, $members) as $model) {
-            foreach (self::of($model) as $name) {
+            foreach (self::relationNamesOf($model) as $name) {
                 $relations[$name][] = class_basename($model);
             }
         }
@@ -127,7 +127,7 @@ final class RelationMethods
     /**
      * @return list<string>
      */
-    private static function of(string $model): array
+    private static function relationNamesOf(string $model): array
     {
         $key = strtolower($model);
 

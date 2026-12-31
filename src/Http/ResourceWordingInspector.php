@@ -6,6 +6,7 @@ namespace Dashworthy\PestPluginArchRails\Http;
 
 use Dashworthy\PestPluginArchRails\Core\ClassMember;
 use Dashworthy\PestPluginArchRails\Core\ClassNames;
+use Dashworthy\PestPluginArchRails\Core\Excerpt;
 use Dashworthy\PestPluginArchRails\Core\Finding;
 use Dashworthy\PestPluginArchRails\Core\LocatingInspector;
 use Illuminate\Support\Number;
@@ -59,8 +60,6 @@ final readonly class ResourceWordingInspector implements LocatingInspector
     /** @var list<string> */
     private const array LABEL_METHODS = ['label', 'tone'];
 
-    private const int QUOTED = 60;
-
     public function __construct(private bool $allowEnumLabels = true) {}
 
     public function __invoke(ObjectDescription $object): ?string
@@ -74,7 +73,7 @@ final readonly class ResourceWordingInspector implements LocatingInspector
         $findings = [];
 
         foreach (ClassMember::of($class) as $member) {
-            $violations = $member->violations(fn (Node $node, array $ancestors): ?string => $this->describe($node, $ancestors, $class));
+            $violations = $member->leftmostViolationPerLine(fn (Node $node, array $ancestors): ?string => $this->describe($node, $ancestors, $class));
 
             foreach ($violations as [$what, $line]) {
                 $findings[] = new Finding(
@@ -102,11 +101,11 @@ final readonly class ResourceWordingInspector implements LocatingInspector
     {
         $what = match (true) {
             $node instanceof Concat, $node instanceof AssignOp\Concat => $this->hasWords($this->pieces($node)) ? 'joins words with .' : null,
-            $node instanceof InterpolatedString => $this->hasWords($this->pieces($node)) ? sprintf('interpolates "%s"', $this->quote(implode('', array_map(
+            $node instanceof InterpolatedString => $this->hasWords($this->pieces($node)) ? sprintf('interpolates "%s"', Excerpt::of(implode('', array_map(
                 fn (Node $part): string => $part instanceof InterpolatedStringPart ? $part->value : '{...}',
                 $node->parts,
             )))) : null,
-            $node instanceof String_ => $this->hasWords([$node->value]) ? sprintf("writes the words '%s'", $this->quote($node->value)) : null,
+            $node instanceof String_ => $this->hasWords([$node->value]) ? sprintf("writes the words '%s'", Excerpt::of($node->value)) : null,
             $this->isWordingCall($node, $class) => sprintf('calls %s', $this->callName($node)),
             default => null,
         };
@@ -115,7 +114,7 @@ final readonly class ResourceWordingInspector implements LocatingInspector
             return null;
         }
 
-        return ! $node instanceof Expr || $this->isWordingCall($node, $class) || ! $this->isPassedToQuietCall($ancestors, $class) ? $what : null;
+        return ! $node instanceof Expr || $this->isWordingCall($node, $class) || ! $this->isPassedToNonWordingCall($ancestors, $class) ? $what : null;
     }
 
     /**
@@ -176,7 +175,7 @@ final readonly class ResourceWordingInspector implements LocatingInspector
      * @param  list<Node>  $ancestors
      * @param  ReflectionClass<object>  $class
      */
-    private function isPassedToQuietCall(array $ancestors, ReflectionClass $class): bool
+    private function isPassedToNonWordingCall(array $ancestors, ReflectionClass $class): bool
     {
         $upward = array_reverse($ancestors);
 
@@ -186,7 +185,7 @@ final readonly class ResourceWordingInspector implements LocatingInspector
                 continue;
             }
 
-            return $ancestor instanceof Arg && $this->isQuietCall($upward[$index + 1] ?? null, $class);
+            return $ancestor instanceof Arg && $this->isNonWordingCall($upward[$index + 1] ?? null, $class);
         }
 
         return false;
@@ -195,7 +194,7 @@ final readonly class ResourceWordingInspector implements LocatingInspector
     /**
      * @param  ReflectionClass<object>  $class
      */
-    private function isQuietCall(?Node $call, ReflectionClass $class): bool
+    private function isNonWordingCall(?Node $call, ReflectionClass $class): bool
     {
         return ($call instanceof FuncCall || $call instanceof MethodCall || $call instanceof NullsafeMethodCall
             || $call instanceof StaticCall || $call instanceof New_) && ! $this->isWordingCall($call, $class);
@@ -212,7 +211,7 @@ final readonly class ResourceWordingInspector implements LocatingInspector
             $parent = $chain[$index];
             $child = $chain[$index + 1];
 
-            $quiet = match (true) {
+            $notOutput = match (true) {
                 $parent instanceof ArrayItem => $parent->key === $child,
                 $parent instanceof ArrayDimFetch => $parent->dim === $child,
                 $parent instanceof MatchArm => in_array($child, $parent->conds ?? [], true),
@@ -223,7 +222,7 @@ final readonly class ResourceWordingInspector implements LocatingInspector
                 default => false,
             };
 
-            if ($quiet) {
+            if ($notOutput) {
                 return true;
             }
         }
@@ -246,12 +245,5 @@ final readonly class ResourceWordingInspector implements LocatingInspector
             ($call instanceof MethodCall || $call instanceof NullsafeMethodCall) && $call->name instanceof Identifier => '->'.$call->name->toString().'()',
             default => 'a wording function',
         };
-    }
-
-    private function quote(string $value): string
-    {
-        $flat = (string) preg_replace('/\s+/', ' ', $value);
-
-        return mb_strlen($flat) > self::QUOTED ? mb_substr($flat, 0, self::QUOTED).'...' : $flat;
     }
 }

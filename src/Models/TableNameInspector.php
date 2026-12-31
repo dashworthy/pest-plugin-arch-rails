@@ -18,7 +18,7 @@ use Throwable;
  */
 final class TableNameInspector implements Inspector
 {
-    public const string NOT_A_MODEL = 'Expecting an Eloquent model, but this class is not an Eloquent model. Narrow the selection with ->extending(Illuminate\Database\Eloquent\Model::class).';
+    public const string NOT_A_MODEL = 'Expecting an Eloquent model, but this class is not an Eloquent model. Narrow the selection with ->extending('.Model::class.'::class).';
 
     public function __invoke(ObjectDescription $object): ?string
     {

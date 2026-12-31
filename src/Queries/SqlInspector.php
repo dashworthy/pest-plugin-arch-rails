@@ -6,6 +6,7 @@ namespace Dashworthy\PestPluginArchRails\Queries;
 
 use Dashworthy\PestPluginArchRails\Core\ClassMember;
 use Dashworthy\PestPluginArchRails\Core\ClassNames;
+use Dashworthy\PestPluginArchRails\Core\Excerpt;
 use Dashworthy\PestPluginArchRails\Core\Finding;
 use Dashworthy\PestPluginArchRails\Core\LocatingInspector;
 use Illuminate\Database\Query\Expression;
@@ -36,7 +37,7 @@ final readonly class SqlInspector implements LocatingInspector
     /**
      * @var list<string>
      */
-    private const array RAW_METHODS = [
+    private const array SQL_TAKING_METHODS = [
         'crossjoinsub',
         'fromraw',
         'fromsub',
@@ -59,14 +60,12 @@ final readonly class SqlInspector implements LocatingInspector
     /**
      * @var list<string>
      */
-    private const array JOIN_METHODS = ['joinwhere', 'leftjoin', 'leftjoinwhere', 'rightjoin', 'rightjoinwhere'];
+    private const array BUILDER_ONLY_JOIN_METHODS = ['joinwhere', 'leftjoin', 'leftjoinwhere', 'rightjoin', 'rightjoinwhere'];
 
     /**
      * @var list<string>
      */
     private const array COLLECTION_CALLS = ['all', 'collect', 'toarray', 'values', 'keys'];
-
-    private const int QUOTED = 60;
 
     /**
      * @param  list<class-string>  $allowedIn
@@ -89,7 +88,7 @@ final readonly class SqlInspector implements LocatingInspector
         $findings = [];
 
         foreach (ClassMember::of($class) as $member) {
-            foreach ($member->violations(fn (Node $node): ?string => $this->describe($node, $class)) as [$what, $line]) {
+            foreach ($member->leftmostViolationPerLine(fn (Node $node): ?string => $this->describe($node, $class)) as [$what, $line]) {
                 $findings[] = new Finding(
                     sprintf('Expecting %s to write no SQL, but %s %s on line %d. %s', $class->getName(), $member->describedIn($class), $what, $line, $this->advice()),
                     $member->file,
@@ -136,12 +135,12 @@ final readonly class SqlInspector implements LocatingInspector
         $name = $call->name->toLowerString();
         $arguments = $this->arguments($call->args);
 
-        $writes = in_array($name, self::RAW_METHODS, true)
+        $writes = in_array($name, self::SQL_TAKING_METHODS, true)
             || $name === 'raw'
-            || in_array($name, self::JOIN_METHODS, true)
-            || ($name === 'join' && $this->isQueryJoin($arguments))
-            || ($name === 'crossjoin' && $this->isQueryCrossJoin($arguments))
-            || ($name === 'union' && $this->isQueryUnion($call->var, $arguments));
+            || in_array($name, self::BUILDER_ONLY_JOIN_METHODS, true)
+            || ($arguments !== null && $name === 'join' && $this->isQueryJoin($arguments))
+            || ($arguments !== null && $name === 'crossjoin' && $this->isQueryCrossJoin($arguments))
+            || ($arguments !== null && $name === 'union' && $this->isQueryUnion($call->var, $arguments));
 
         return $writes ? sprintf('calls ->%s()', $call->name->toString()) : null;
     }
@@ -168,11 +167,11 @@ final readonly class SqlInspector implements LocatingInspector
             return in_array($name, ClassNames::NON_QUERYING_DB_METHODS, true) ? null : $described;
         }
 
-        if (in_array($name, self::RAW_METHODS, true)) {
+        if (in_array($name, self::SQL_TAKING_METHODS, true)) {
             return $described;
         }
 
-        $joins = ['raw', 'join', 'crossjoin', 'union', ...self::JOIN_METHODS];
+        $joins = ['raw', 'join', 'crossjoin', 'union', ...self::BUILDER_ONLY_JOIN_METHODS];
 
         return in_array($name, $joins, true) && ClassNames::isModel($target) ? $described : null;
     }
@@ -203,25 +202,20 @@ final readonly class SqlInspector implements LocatingInspector
             return null;
         }
 
-        $flat = (string) preg_replace('/\s+/', ' ', trim($shown));
-
-        return sprintf(
-            "writes the SQL '%s'",
-            mb_strlen($flat) > self::QUOTED ? mb_substr($flat, 0, self::QUOTED).'...' : $flat,
-        );
+        return sprintf("writes the SQL '%s'", Excerpt::of(trim($shown)));
     }
 
     /**
      * @param  array<Node>  $args
-     * @return list<Expr>
+     * @return list<Expr>|null
      */
-    private function arguments(array $args): array
+    private function arguments(array $args): ?array
     {
         $arguments = [];
 
         foreach ($args as $arg) {
             if (! $arg instanceof Arg || $arg->unpack) {
-                return [];
+                return null;
             }
 
             $arguments[] = $arg->value;
