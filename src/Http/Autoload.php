@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Dashworthy\PestPluginArchRails\Core\LineFinder;
 use Dashworthy\PestPluginArchRails\Core\Rule;
+use Dashworthy\PestPluginArchRails\Http\ClosureRuleInspector;
 use Dashworthy\PestPluginArchRails\Http\FormRequestInspector;
 use Dashworthy\PestPluginArchRails\Http\GateAbilityInspector;
 use Dashworthy\PestPluginArchRails\Http\GateAuthorizationInspector;
@@ -56,6 +57,10 @@ expect()->extend('toMatchGateAbilities', function (array $directories, array $al
  */
 expect()->extend('toUseFormRequests', function (): ArchExpectation {
     return Rule::fromInspector($this, new FormRequestInspector);
+});
+
+expect()->extend('toBuildNoClosureRules', function (): ArchExpectation {
+    return Rule::fromFindings($this, new ClosureRuleInspector);
 });
 
 /*

@@ -133,6 +133,60 @@ without `->classes()`, which would leave out traits and enums:
 arch('concerns refuse with their own exceptions')
     ->expect('App\Domains\*\*\Concerns')
     ->toThrowNoValidationExceptions();
+## Form requests build no closure rules
+
+```php
+arch('every form request builds no closure rules')
+    ->expect('App\Http\Requests')
+    ->classes()
+    ->extending(FormRequest::class)
+    ->toBuildNoClosureRules();
+```
+
+`toBuildNoClosureRules()` keeps every check Laravel's own rules do not make in a
+named class that is tested on its own: a rule class, or an after-validator that
+`after()` returns. A request fails when it builds:
+
+- a closure written as `function () {}`,
+- a first-class callable, such as `$this->inStock(...)`,
+- a reference to `Closure`, such as a closure rule's `Closure $fail`, or
+- an arrow function placed straight in an array, such as
+  `['required', fn ($attribute, $value, $fail) => ...]`.
+
+An arrow function anywhere else passes: a query constraint such as
+`Rule::exists('orders')->where(fn ($query) => ...)` or an `array_map()`
+callback is an argument to Laravel's rules or to PHP, not a rule.
+
+The rule reads more than the request's own file:
+
+- every trait the request uses, and the traits those traits use;
+- every parent class up to, but not including, `FormRequest`, and their traits;
+- every project class that `rules()` calls a static method on, such as
+  `StockRules::rules()`, or creates with `new`, following the methods those
+  call in turn. A static method is read alone; a class created with `new` is
+  read whole, since its methods are called later.
+
+It does not read a rule class (one that implements `ValidationRule`, `Rule` or
+`InvokableRule`), an after-validator or any other invokable class, a class
+under `vendor/`, or a class reached only from a method other than `rules()`,
+such as `after()` or `toData()`. A closure in one of those is not in the
+request's rules. Calls on a variable other than `$this` are not followed,
+since the class they reach is not known.
+
+The failure names the request and where the closure is:
+
+```text
+Expecting App\Http\Requests\StoreOrderRequest to build no closure rules, but BuildsReferenceRules (a trait it uses) line 14 builds a closure. Make it a rule class or an after-validator.
+```
+
+It points at the closure's line when the closure is in the request's own file,
+and at the request's declaration otherwise. A trait that builds rules for
+something other than a form request can be checked on its own:
+
+```php
+arch('the grid view limits build no closure rules')
+    ->expect(LimitsGridViews::class)
+    ->toBuildNoClosureRules();
 ```
 
 ## Controllers are named for resource actions

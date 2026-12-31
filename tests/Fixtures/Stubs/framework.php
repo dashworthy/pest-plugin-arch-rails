@@ -58,3 +58,15 @@ namespace Illuminate\Validation {
         }
     }
 }
+
+namespace Illuminate\Foundation\Http {
+    if (! class_exists(FormRequest::class)) {
+        abstract class FormRequest
+        {
+            public function validator(): \Closure
+            {
+                return function (): void {};
+            }
+        }
+    }
+}
