@@ -145,16 +145,18 @@ final readonly class ResourceFetchInspector implements LocatingInspector
         }
 
         $target = ClassNames::resolve($call->class, $class);
-
-        if ($target === null) {
-            return null;
-        }
-
-        $described = sprintf('calls %s::%s()', $call->class instanceof Name ? $call->class->getLast() : $target, $call->name->toString());
+        $shown = match (true) {
+            $call->class instanceof Name => $call->class->getLast(),
+            $call->class instanceof Variable && is_string($call->class->name) => '$'.$call->class->name,
+            default => '(a class)',
+        };
+        $described = sprintf('calls %s::%s()', $shown, $call->name->toString());
 
         return match (true) {
+            $call->name->toLowerString() === 'query' => $described,
+            $target === null => null,
             ClassNames::isDatabaseFacade($target) => in_array($call->name->toLowerString(), ClassNames::NON_QUERYING_DB_METHODS, true) ? null : $described,
-            $call->name->toLowerString() === 'query', ClassNames::isModel($target) => $described,
+            ClassNames::isModel($target) => $described,
             default => null,
         };
     }

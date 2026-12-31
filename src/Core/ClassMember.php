@@ -61,7 +61,8 @@ final readonly class ClassMember
     }
 
     /**
-     * Every node in the member the callback describes as a violation, with its line, in line order and one per line.
+     * Every node in the member the callback describes as a violation, with its line, in line order and one per line: the leftmost
+     * on a line.
      * Closures, arrow functions and anonymous classes inside the member are read as part of it.
      *
      * @param  callable(Node, list<Node>): ?string  $describe  given the node and its ancestors, nearest last
@@ -71,7 +72,7 @@ final readonly class ClassMember
     {
         $visitor = new class($describe) extends NodeVisitorAbstract
         {
-            /** @var array<int, array{string, int}> */
+            /** @var array<int, array{string, int, int}> */
             public array $found = [];
 
             /** @var list<Node> */
@@ -89,10 +90,12 @@ final readonly class ClassMember
             public function enterNode(Node $node): null
             {
                 $description = ($this->describe)($node, $this->ancestors);
-                $line = $this->lineOf($node);
+                $at = $this->locate($node);
+                $line = $at->getStartLine();
+                $position = $at->getStartFilePos();
 
-                if ($description !== null && ! isset($this->found[$line])) {
-                    $this->found[$line] = [$description, $line];
+                if ($description !== null && (! isset($this->found[$line]) || $position < $this->found[$line][2])) {
+                    $this->found[$line] = [$description, $line, $position];
                 }
 
                 $this->ancestors[] = $node;
@@ -108,22 +111,22 @@ final readonly class ClassMember
             }
 
             /**
-             * A chained call starts where its chain starts, so it is placed at the line of its own method name.
+             * A chained call starts where its chain starts, so it is placed at its own method name.
              */
-            private function lineOf(Node $node): int
+            private function locate(Node $node): Node
             {
                 if (($node instanceof MethodCall || $node instanceof NullsafeMethodCall || $node instanceof StaticCall) && $node->name instanceof Identifier) {
-                    return $node->name->getStartLine();
+                    return $node->name;
                 }
 
-                return $node->getStartLine();
+                return $node;
             }
         };
 
         new NodeTraverser($visitor)->traverse([$this->node]);
         ksort($visitor->found);
 
-        return array_values($visitor->found);
+        return array_values(array_map(fn (array $found): array => [$found[0], $found[1]], $visitor->found));
     }
 
     /**
