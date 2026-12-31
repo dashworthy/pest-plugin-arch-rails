@@ -62,7 +62,7 @@ final class MethodSource
         }
 
         /** @var array<int, ClassMethod> $candidates */
-        $candidates = (new NodeFinder)->findInstanceOf(self::parse($file), ClassMethod::class);
+        $candidates = (new NodeFinder)->findInstanceOf(self::parseFile($file), ClassMethod::class);
 
         $match = null;
 
@@ -151,9 +151,12 @@ final class MethodSource
     }
 
     /**
+     * Parses a file with names resolved, keeping the most recently used files in memory, or returns no nodes when it
+     * cannot be read or does not parse.
+     *
      * @return array<Node>
      */
-    private static function parse(string $file): array
+    public static function parseFile(string $file): array
     {
         if (isset(self::$parsed[$file])) {
             $nodes = self::$parsed[$file];
