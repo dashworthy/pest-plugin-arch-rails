@@ -1,12 +1,12 @@
 ---
 name: enforcing-arch-rails
-description: Use when adding or changing a queued job, notification, mailable, Eloquent model, form request, controller, API resource, query or raw SQL, permission, module directory, or an arch test that demands test coverage, in a project that has dashworthy/pest-plugin-arch-rails installed. The package ships seventeen Pest expectations that enforce dispatch, table-naming, mass-assignment, channel, mail-template, authorization, form-request, API-resource, resource-shaping, SQL-placement, directory and test-coverage conventions; this skill says which verb covers which case, how to read a failure, and how to scope or exempt a class.
+description: Use when adding or changing a queued job, notification, mailable, Eloquent model, form request, controller, API resource, query or raw SQL, permission, module directory, or an arch test that demands test coverage, in a project that has dashworthy/pest-plugin-arch-rails installed. The package ships eighteen Pest expectations that enforce dispatch, table-naming, mass-assignment, channel, mail-template, authorization, form-request, resource-action naming, API-resource, resource-shaping, SQL-placement, directory and test-coverage conventions; this skill says which verb covers which case, how to read a failure, and how to scope or exempt a class.
 ---
 
 # Enforcing architecture rules with pest-plugin-arch-rails
 
 This project has `dashworthy/pest-plugin-arch-rails` installed. It registers
-seventeen expectations onto Pest's architecture plugin. They compose with any
+eighteen expectations onto Pest's architecture plugin. They compose with any
 `arch()` chain; there is no separate DSL. `toMatchGateAbilities()` is the
 exception: its subject is the list of permission names, not a selection of
 classes.
@@ -23,6 +23,7 @@ classes.
 | an Eloquent model | `toMatchTableName()` and `toGuardMassAssignment()` |
 | a form request | `toAuthorizeWithGate()` |
 | a controller | `toUseFormRequests()` |
+| a controller's name or its public actions | `toUseResourceVerbs()` |
 | an API controller | `toReturnJsonResources()` |
 | an API resource | `toFetchNothing()` and `toWordNothing()` |
 | a query, raw SQL, a join or a union | `toWriteNoSql($allowedIn)` |

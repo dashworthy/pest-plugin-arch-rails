@@ -1,13 +1,13 @@
 ## Architecture rules
 
-This project installs `dashworthy/pest-plugin-arch-rails`, which registers seventeen
+This project installs `dashworthy/pest-plugin-arch-rails`, which registers eighteen
 Pest expectations, grouped by area:
 
 - Messaging: `toBeQueued`, `toBeQueuedAfterCommit`, `toBeSync`,
   `toDeclareNotificationChannels`, `toUseMarkdownMailTemplates`
 - Models: `toMatchTableName`, `toGuardMassAssignment`
-- Http: `toAuthorizeWithGate`, `toUseFormRequests`, `toReturnJsonResources`,
-  `toFetchNothing`, `toWordNothing`, `toMatchGateAbilities`
+- Http: `toAuthorizeWithGate`, `toUseFormRequests`, `toUseResourceVerbs`,
+  `toReturnJsonResources`, `toFetchNothing`, `toWordNothing`, `toMatchGateAbilities`
 - Queries: `toWriteNoSql`
 - Modules: `toUseApprovedDirectories`, `toUseDirectorySuffixes`
 - Coverage: `toHaveTests`
@@ -37,6 +37,11 @@ Rules:
   it.
 - Where a `toUseFormRequests()` rule covers a controller, validate in a form
   request. Do not take a plain `Request` or call `->validate()` in the action.
+- Where a `toUseResourceVerbs()` rule covers a controller, name an invokable
+  controller for a resource action, such as `StoreOrderReviewController`, and
+  give a resource controller only `index()` to `destroy()`. Rename a domain
+  verb such as Submit or Approve into the resource it creates, rather than
+  adding the verb to the list.
 - Where a `toReturnJsonResources()` rule covers a controller, give every
   action a `JsonResource` subclass as its return type. Create a resource
   rather than returning an array or model.
