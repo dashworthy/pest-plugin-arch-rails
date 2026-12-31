@@ -19,13 +19,6 @@ use ReflectionType;
 use ReflectionUnionType;
 use Throwable;
 
-/**
- * The relationship methods of the models a class can reach, by name.
- *
- * The models are those the class's file imports, its @mixin tag names, and its typed properties and parameters
- * (closures' included) declare. A relationship method is a public method of the model whose declared return type
- * extends Eloquent's Relation and that Model itself does not have, so morphTo() and its siblings never count.
- */
 final class RelationMethods
 {
     private const string MODEL = Model::class;
@@ -33,15 +26,11 @@ final class RelationMethods
     private const string RELATION = Relation::class;
 
     /**
-     * Relationship method names per model already read, keyed by lower-cased model name.
-     *
      * @var array<string, list<string>>
      */
     private static array $byModel = [];
 
     /**
-     * Each relationship method's lower-cased name, with the short names of the models that have it.
-     *
      * @param  ReflectionClass<object>  $class
      * @param  list<ClassMember>  $members
      * @return array<string, list<string>>
@@ -51,7 +40,7 @@ final class RelationMethods
         $relations = [];
 
         foreach (self::models($class, $members) as $model) {
-            foreach (self::of($model) as $name) {
+            foreach (self::relationNamesOf($model) as $name) {
                 $relations[$name][] = class_basename($model);
             }
         }
@@ -83,8 +72,6 @@ final class RelationMethods
     }
 
     /**
-     * The classes the class's @mixin tags name, resolved against its imports and namespace.
-     *
      * @param  ReflectionClass<object>  $class
      * @param  list<string>  $imports
      * @return list<string>
@@ -138,11 +125,9 @@ final class RelationMethods
     }
 
     /**
-     * The lower-cased names of the model's relationship methods.
-     *
      * @return list<string>
      */
-    private static function of(string $model): array
+    private static function relationNamesOf(string $model): array
     {
         $key = strtolower($model);
 
@@ -184,9 +169,6 @@ final class RelationMethods
         }
     }
 
-    /**
-     * Whether a parameter is typed, and none of its types is a model, so a call on it is not a relationship call.
-     */
     public static function typedAsNoModel(Param $param): bool
     {
         return $param->type instanceof Node && ! array_any(self::nodeTypeNames($param->type), ClassNames::isModel(...));

@@ -8,8 +8,6 @@ use Dashworthy\PestPluginArchRails\Tests\Fixtures\Eloquent\Order;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Each method fetches once, on its own line, in the order the test lists them.
- *
  * @mixin Order
  */
 final class FetchingResource

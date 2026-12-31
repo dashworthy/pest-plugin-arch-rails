@@ -6,6 +6,7 @@ namespace Dashworthy\PestPluginArchRails\Queries;
 
 use Dashworthy\PestPluginArchRails\Core\ClassMember;
 use Dashworthy\PestPluginArchRails\Core\ClassNames;
+use Dashworthy\PestPluginArchRails\Core\Excerpt;
 use Dashworthy\PestPluginArchRails\Core\Finding;
 use Dashworthy\PestPluginArchRails\Core\LocatingInspector;
 use Illuminate\Database\Query\Expression;
@@ -29,28 +30,14 @@ use PhpParser\Node\Scalar\String_;
 use PHPUnit\Architecture\Elements\ObjectDescription;
 use ReflectionClass;
 
-/**
- * Decides whether a class writes SQL: raw query-builder methods, query joins and unions, queries through the DB facade,
- * raw expressions, or SQL text in a string.
- *
- * A class that is, or extends, one of the allowed classes passes untouched: that is where SQL belongs, such as a data
- * grid that selects computed columns. Every other class is read whole: each method, with the closures and arrow
- * functions inside it, each property default and each constant, and the same in every trait it uses.
- *
- * Collections and Str and Arr also have join() and union(), so those count only when they look like a query: a join
- * given three or more arguments, or a table and a closure or a qualified column; a union given anything other than an
- * array or a collection. Static join() and union() count only on a model.
- */
 final readonly class SqlInspector implements LocatingInspector
 {
     private const string EXPRESSION = Expression::class;
 
     /**
-     * Query-builder methods that take SQL or a subquery, whichever class they are called on.
-     *
      * @var list<string>
      */
-    private const array RAW_METHODS = [
+    private const array SQL_TAKING_METHODS = [
         'crossjoinsub',
         'fromraw',
         'fromsub',
@@ -71,24 +58,17 @@ final readonly class SqlInspector implements LocatingInspector
     ];
 
     /**
-     * Query-builder joins no collection or helper has, so they always count.
-     *
      * @var list<string>
      */
-    private const array JOIN_METHODS = ['joinwhere', 'leftjoin', 'leftjoinwhere', 'rightjoin', 'rightjoinwhere'];
+    private const array BUILDER_ONLY_JOIN_METHODS = ['joinwhere', 'leftjoin', 'leftjoinwhere', 'rightjoin', 'rightjoinwhere'];
 
     /**
-     * Calls that turn a value into an array or collection, so a union of one is a collection's union.
-     *
      * @var list<string>
      */
     private const array COLLECTION_CALLS = ['all', 'collect', 'toarray', 'values', 'keys'];
 
-    /** The longest stretch of a string a failure quotes. */
-    private const int QUOTED = 60;
-
     /**
-     * @param  list<class-string>  $allowedIn  classes, and their subclasses, that may write SQL
+     * @param  list<class-string>  $allowedIn
      */
     public function __construct(private array $allowedIn = []) {}
 
@@ -108,7 +88,7 @@ final readonly class SqlInspector implements LocatingInspector
         $findings = [];
 
         foreach (ClassMember::of($class) as $member) {
-            foreach ($member->violations(fn (Node $node): ?string => $this->describe($node, $class)) as [$what, $line]) {
+            foreach ($member->leftmostViolationPerLine(fn (Node $node): ?string => $this->describe($node, $class)) as [$what, $line]) {
                 $findings[] = new Finding(
                     sprintf('Expecting %s to write no SQL, but %s %s on line %d. %s', $class->getName(), $member->describedIn($class), $what, $line, $this->advice()),
                     $member->file,
@@ -132,8 +112,6 @@ final readonly class SqlInspector implements LocatingInspector
     }
 
     /**
-     * What the node does that writes SQL, or null when it writes none.
-     *
      * @param  ReflectionClass<object>  $class
      */
     private function describe(Node $node, ReflectionClass $class): ?string
@@ -157,12 +135,12 @@ final readonly class SqlInspector implements LocatingInspector
         $name = $call->name->toLowerString();
         $arguments = $this->arguments($call->args);
 
-        $writes = in_array($name, self::RAW_METHODS, true)
+        $writes = in_array($name, self::SQL_TAKING_METHODS, true)
             || $name === 'raw'
-            || in_array($name, self::JOIN_METHODS, true)
-            || ($name === 'join' && $this->isQueryJoin($arguments))
-            || ($name === 'crossjoin' && $this->isQueryCrossJoin($arguments))
-            || ($name === 'union' && $this->isQueryUnion($call->var, $arguments));
+            || in_array($name, self::BUILDER_ONLY_JOIN_METHODS, true)
+            || ($arguments !== null && $name === 'join' && $this->isQueryJoin($arguments))
+            || ($arguments !== null && $name === 'crossjoin' && $this->isQueryCrossJoin($arguments))
+            || ($arguments !== null && $name === 'union' && $this->isQueryUnion($call->var, $arguments));
 
         return $writes ? sprintf('calls ->%s()', $call->name->toString()) : null;
     }
@@ -189,11 +167,11 @@ final readonly class SqlInspector implements LocatingInspector
             return in_array($name, ClassNames::NON_QUERYING_DB_METHODS, true) ? null : $described;
         }
 
-        if (in_array($name, self::RAW_METHODS, true)) {
+        if (in_array($name, self::SQL_TAKING_METHODS, true)) {
             return $described;
         }
 
-        $joins = ['raw', 'join', 'crossjoin', 'union', ...self::JOIN_METHODS];
+        $joins = ['raw', 'join', 'crossjoin', 'union', ...self::BUILDER_ONLY_JOIN_METHODS];
 
         return in_array($name, $joins, true) && ClassNames::isModel($target) ? $described : null;
     }
@@ -210,9 +188,6 @@ final readonly class SqlInspector implements LocatingInspector
             : null;
     }
 
-    /**
-     * The interpolated string's text, with each interpolated value replaced by the placeholder.
-     */
     private function joinParts(InterpolatedString $string, string $placeholder): string
     {
         return implode('', array_map(
@@ -227,27 +202,20 @@ final readonly class SqlInspector implements LocatingInspector
             return null;
         }
 
-        $flat = (string) preg_replace('/\s+/', ' ', trim($shown));
-
-        return sprintf(
-            "writes the SQL '%s'",
-            mb_strlen($flat) > self::QUOTED ? mb_substr($flat, 0, self::QUOTED).'...' : $flat,
-        );
+        return sprintf("writes the SQL '%s'", Excerpt::of(trim($shown)));
     }
 
     /**
-     * The call's positional arguments; a call that unpacks a variadic or passes a callable reference has none.
-     *
      * @param  array<Node>  $args
-     * @return list<Expr>
+     * @return list<Expr>|null
      */
-    private function arguments(array $args): array
+    private function arguments(array $args): ?array
     {
         $arguments = [];
 
         foreach ($args as $arg) {
             if (! $arg instanceof Arg || $arg->unpack) {
-                return [];
+                return null;
             }
 
             $arguments[] = $arg->value;

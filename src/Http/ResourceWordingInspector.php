@@ -6,6 +6,7 @@ namespace Dashworthy\PestPluginArchRails\Http;
 
 use Dashworthy\PestPluginArchRails\Core\ClassMember;
 use Dashworthy\PestPluginArchRails\Core\ClassNames;
+use Dashworthy\PestPluginArchRails\Core\Excerpt;
 use Dashworthy\PestPluginArchRails\Core\Finding;
 use Dashworthy\PestPluginArchRails\Core\LocatingInspector;
 use Illuminate\Support\Number;
@@ -38,18 +39,6 @@ use PhpParser\Node\Stmt\Case_;
 use PHPUnit\Architecture\Elements\ObjectDescription;
 use ReflectionClass;
 
-/**
- * Decides whether an API resource writes words, rather than returning raw data for the frontend to word.
- *
- * Every method, property default and constant is read, with closures, arrow functions and the resource's traits. A
- * resource fails when it joins strings with `.` or interpolates them, holds a string literal with a space or an
- * upper-case letter, or calls a function that writes words: sprintf(), number_format(), ucfirst(), __(), trans(),
- * implode() with a literal glue, Str::plural() and its kin, any Number method, or a human date format such as
- * ->format() or ->diffForHumans(). With enum labels disallowed, ->label() and ->tone() count too.
- *
- * Array keys and lookups, comparisons, match conditions, attributes and thrown exceptions are not output, so nothing
- * in them counts; nor does a literal passed straight to a call that does not word it, such as ->getAttribute('x').
- */
 final readonly class ResourceWordingInspector implements LocatingInspector
 {
     private const string STR = Str::class;
@@ -71,9 +60,6 @@ final readonly class ResourceWordingInspector implements LocatingInspector
     /** @var list<string> */
     private const array LABEL_METHODS = ['label', 'tone'];
 
-    /** The longest stretch of a string a failure quotes. */
-    private const int QUOTED = 60;
-
     public function __construct(private bool $allowEnumLabels = true) {}
 
     public function __invoke(ObjectDescription $object): ?string
@@ -87,7 +73,7 @@ final readonly class ResourceWordingInspector implements LocatingInspector
         $findings = [];
 
         foreach (ClassMember::of($class) as $member) {
-            $violations = $member->violations(fn (Node $node, array $ancestors): ?string => $this->describe($node, $ancestors, $class));
+            $violations = $member->leftmostViolationPerLine(fn (Node $node, array $ancestors): ?string => $this->describe($node, $ancestors, $class));
 
             foreach ($violations as [$what, $line]) {
                 $findings[] = new Finding(
@@ -108,8 +94,6 @@ final readonly class ResourceWordingInspector implements LocatingInspector
     }
 
     /**
-     * What the node does that words its output, or null when it words nothing.
-     *
      * @param  list<Node>  $ancestors
      * @param  ReflectionClass<object>  $class
      */
@@ -117,11 +101,11 @@ final readonly class ResourceWordingInspector implements LocatingInspector
     {
         $what = match (true) {
             $node instanceof Concat, $node instanceof AssignOp\Concat => $this->hasWords($this->pieces($node)) ? 'joins words with .' : null,
-            $node instanceof InterpolatedString => $this->hasWords($this->pieces($node)) ? sprintf('interpolates "%s"', $this->quote(implode('', array_map(
+            $node instanceof InterpolatedString => $this->hasWords($this->pieces($node)) ? sprintf('interpolates "%s"', Excerpt::of(implode('', array_map(
                 fn (Node $part): string => $part instanceof InterpolatedStringPart ? $part->value : '{...}',
                 $node->parts,
             )))) : null,
-            $node instanceof String_ => $this->hasWords([$node->value]) ? sprintf("writes the words '%s'", $this->quote($node->value)) : null,
+            $node instanceof String_ => $this->hasWords([$node->value]) ? sprintf("writes the words '%s'", Excerpt::of($node->value)) : null,
             $this->isWordingCall($node, $class) => sprintf('calls %s', $this->callName($node)),
             default => null,
         };
@@ -130,7 +114,7 @@ final readonly class ResourceWordingInspector implements LocatingInspector
             return null;
         }
 
-        return ! $node instanceof Expr || $this->isWordingCall($node, $class) || ! $this->isPassedToQuietCall($ancestors, $class) ? $what : null;
+        return ! $node instanceof Expr || $this->isWordingCall($node, $class) || ! $this->isPassedToNonWordingCall($ancestors, $class) ? $what : null;
     }
 
     /**
@@ -165,9 +149,6 @@ final readonly class ResourceWordingInspector implements LocatingInspector
     }
 
     /**
-     * Whether any piece of text reads as words: it has a space or an upper-case letter. A snake_case or kebab-case
-     * token such as 'in_review', or a key built as $id.':'.$visit, is data.
-     *
      * @param  list<string>  $pieces
      */
     private function hasWords(array $pieces): bool
@@ -176,8 +157,6 @@ final readonly class ResourceWordingInspector implements LocatingInspector
     }
 
     /**
-     * The literal text in a concatenation or an interpolated string, read through nested concatenations.
-     *
      * @return list<string>
      */
     private function pieces(Node $node): array
@@ -193,14 +172,10 @@ final readonly class ResourceWordingInspector implements LocatingInspector
     }
 
     /**
-     * Whether the text is passed, alone or inside an array, a concatenation or a ternary, straight to a call that does
-     * not word it, such as ->getAttribute('Name') or DB::raw('... as total'): what that call does with it is its own
-     * business.
-     *
      * @param  list<Node>  $ancestors
      * @param  ReflectionClass<object>  $class
      */
-    private function isPassedToQuietCall(array $ancestors, ReflectionClass $class): bool
+    private function isPassedToNonWordingCall(array $ancestors, ReflectionClass $class): bool
     {
         $upward = array_reverse($ancestors);
 
@@ -210,27 +185,22 @@ final readonly class ResourceWordingInspector implements LocatingInspector
                 continue;
             }
 
-            return $ancestor instanceof Arg && $this->isQuietCall($upward[$index + 1] ?? null, $class);
+            return $ancestor instanceof Arg && $this->isNonWordingCall($upward[$index + 1] ?? null, $class);
         }
 
         return false;
     }
 
     /**
-     * Whether the node is a call that does not word its arguments.
-     *
      * @param  ReflectionClass<object>  $class
      */
-    private function isQuietCall(?Node $call, ReflectionClass $class): bool
+    private function isNonWordingCall(?Node $call, ReflectionClass $class): bool
     {
         return ($call instanceof FuncCall || $call instanceof MethodCall || $call instanceof NullsafeMethodCall
             || $call instanceof StaticCall || $call instanceof New_) && ! $this->isWordingCall($call, $class);
     }
 
     /**
-     * Whether the node sits where nothing is output: an array key or lookup, a comparison, a match or switch condition,
-     * an attribute, or a thrown exception.
-     *
      * @param  list<Node>  $ancestors
      */
     private function isNotOutput(Node $node, array $ancestors): bool
@@ -241,7 +211,7 @@ final readonly class ResourceWordingInspector implements LocatingInspector
             $parent = $chain[$index];
             $child = $chain[$index + 1];
 
-            $quiet = match (true) {
+            $notOutput = match (true) {
                 $parent instanceof ArrayItem => $parent->key === $child,
                 $parent instanceof ArrayDimFetch => $parent->dim === $child,
                 $parent instanceof MatchArm => in_array($child, $parent->conds ?? [], true),
@@ -252,7 +222,7 @@ final readonly class ResourceWordingInspector implements LocatingInspector
                 default => false,
             };
 
-            if ($quiet) {
+            if ($notOutput) {
                 return true;
             }
         }
@@ -275,12 +245,5 @@ final readonly class ResourceWordingInspector implements LocatingInspector
             ($call instanceof MethodCall || $call instanceof NullsafeMethodCall) && $call->name instanceof Identifier => '->'.$call->name->toString().'()',
             default => 'a wording function',
         };
-    }
-
-    private function quote(string $value): string
-    {
-        $flat = (string) preg_replace('/\s+/', ' ', $value);
-
-        return mb_strlen($flat) > self::QUOTED ? mb_substr($flat, 0, self::QUOTED).'...' : $flat;
     }
 }

@@ -11,17 +11,11 @@ use PhpParser\Node\Name;
 use ReflectionClass;
 use Throwable;
 
-/**
- * Resolves the class a call names and answers what kind of class it is.
- */
 final class ClassNames
 {
     private const string MODEL = Model::class;
 
     /**
-     * Methods on the DB facade that never run a query of their own: transactions, query listeners and logging, and
-     * connection settings.
-     *
      * @var list<string>
      */
     public const array NON_QUERYING_DB_METHODS = [
@@ -43,9 +37,6 @@ final class ClassNames
     ];
 
     /**
-     * The fully qualified class a name refers to, with self and static read as the inspected class and parent as its
-     * parent, or null for a dynamic class expression or a parent the class does not have.
-     *
      * @param  ReflectionClass<object>  $context
      */
     public static function resolve(Node $class, ReflectionClass $context): ?string
@@ -61,9 +52,6 @@ final class ClassNames
         };
     }
 
-    /**
-     * Whether the class is an Eloquent model, Model itself included.
-     */
     public static function isModel(string $class): bool
     {
         try {
@@ -73,9 +61,6 @@ final class ClassNames
         }
     }
 
-    /**
-     * Whether the name is the DB facade, imported or through Laravel's global alias.
-     */
     public static function isDatabaseFacade(string $class): bool
     {
         return in_array(strtolower(ltrim($class, '\\')), [strtolower(DB::class), 'db'], true);

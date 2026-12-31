@@ -20,3 +20,19 @@ function objectDescription(string $class): ObjectDescription
 
     return ObjectDescription::make((string) (new ReflectionClass($class))->getFileName());
 }
+
+/**
+ * @param  class-string  $class
+ */
+function lineOf(string $class, string $code): int
+{
+    $lines = (array) file((string) (new ReflectionClass($class))->getFileName());
+
+    foreach ($lines as $index => $line) {
+        if (str_contains((string) $line, $code)) {
+            return $index + 1;
+        }
+    }
+
+    throw new RuntimeException(sprintf('%s has no line holding %s.', $class, $code));
+}

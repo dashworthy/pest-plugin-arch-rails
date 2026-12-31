@@ -65,8 +65,10 @@ it('reports a class that writes SQL', function (string $class, string $what, str
 it('names the line of the offending call, not the start of its chain', function () {
     $finding = (new SqlInspector)->findings(objectDescription(SelectRawQuery::class))[0];
 
-    expect($finding->line)->toBe(15)
-        ->and($finding->message)->toContain('on line 15');
+    $line = lineOf(SelectRawQuery::class, '->selectRaw(');
+
+    expect($finding->line)->toBe($line)
+        ->and($finding->message)->toContain("on line {$line}");
 });
 
 it('reads the traits a class uses and names the trait', function () {

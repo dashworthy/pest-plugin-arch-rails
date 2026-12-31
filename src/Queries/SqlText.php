@@ -4,18 +4,12 @@ declare(strict_types=1);
 
 namespace Dashworthy\PestPluginArchRails\Queries;
 
-/**
- * Decides whether a string holds SQL text.
- *
- * Only upper-case keywords count, as SQL is conventionally written, so prose and identifiers never match. One clause
- * that only SQL has (SELECT, GROUP BY, CASE WHEN, IS NULL, LEFT JOIN, an upper-case SQL function call such as
- * COALESCE( or CONCAT() is enough; otherwise two different weaker keywords (FROM, WHERE, AND, NULL, THEN, IN (, ...)
- * must appear together.
- */
 final class SqlText
 {
+    private const int MIN_WEAK_KEYWORDS = 2;
+
     /** @var list<string> */
-    private const array CLAUSES = [
+    private const array SQL_ONLY_CLAUSES = [
         '/\bSELECT\b/',
         '/\b(?:GROUP|ORDER|PARTITION)\s+BY\b/',
         '/\bCASE\s+(?:[\w.`]+\s+)?WHEN\b/',
@@ -29,7 +23,7 @@ final class SqlText
     ];
 
     /** @var list<string> */
-    private const array KEYWORDS = [
+    private const array WEAK_KEYWORDS = [
         '/\bAND\b/',
         '/\bAS\b/',
         '/\bASC\b/',
@@ -57,10 +51,10 @@ final class SqlText
 
     public static function contains(string $text): bool
     {
-        if (array_any(self::CLAUSES, fn (string $clause): bool => preg_match($clause, $text) === 1)) {
+        if (array_any(self::SQL_ONLY_CLAUSES, fn (string $clause): bool => preg_match($clause, $text) === 1)) {
             return true;
         }
 
-        return count(array_filter(self::KEYWORDS, fn (string $keyword): bool => preg_match($keyword, $text) === 1)) >= 2;
+        return count(array_filter(self::WEAK_KEYWORDS, fn (string $keyword): bool => preg_match($keyword, $text) === 1)) >= self::MIN_WEAK_KEYWORDS;
     }
 }

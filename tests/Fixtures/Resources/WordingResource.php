@@ -9,9 +9,6 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Number;
 use Illuminate\Support\Str;
 
-/**
- * Each method words once, on its own line, in the order the test lists them.
- */
 final class WordingResource
 {
     public const string HEADING = 'Your orders';
