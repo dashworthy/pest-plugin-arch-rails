@@ -16,6 +16,27 @@ function fetchMessages(string $class): array
     return array_map(fn ($finding): string => $finding->message, (new ResourceFetchInspector)->findings(objectDescription($class)));
 }
 
+/**
+ * @return array<string, array{string, string}>
+ */
+function fetchCases(): array
+{
+    return [
+        'a static call on a model' => ['staticModelCall', 'calls Order::find()'],
+        'any static call on a model' => ['staticStatuses', 'calls Order::statuses()'],
+        '::query() on anything' => ['queryOnAnything', 'calls ReportQuery::query()'],
+        'the DB facade' => ['databaseFacade', 'calls DB::table()'],
+        'loadCount' => ['loadCount', 'calls ->loadCount()'],
+        'loadMissing' => ['loadMissing', 'calls ->loadMissing()'],
+        'fresh' => ['fresh', 'calls ->fresh()'],
+        'a relation through @mixin' => ['relationThroughMixin', 'calls ->lines(), a relationship of Order,'],
+        'a relation with no terminal method' => ['relationWithoutTerminal', 'calls ->lines(), a relationship of Order,'],
+        'a relation on a typed property' => ['relationOnProperty', 'calls ->user(), a relationship of Order,'],
+        'a relation inside a closure' => ['relationInClosure', 'calls ->lines(), a relationship of Order,'],
+        'a nullsafe relation' => ['nullsafeRelation', 'calls ->lines(), a relationship of Order,'],
+    ];
+}
+
 it('passes a resource that only shapes what it was given', function (string $resource) {
     expect(fetchMessages($resource))->toBe([]);
 })->with([
@@ -26,28 +47,15 @@ it('passes a resource that only shapes what it was given', function (string $res
 it('reports each way a resource fetches', function (string $member, string $what) {
     expect(implode("\n", fetchMessages(FetchingResource::class)))
         ->toContain("but {$member}() {$what} on line");
-})->with([
-    'a static call on a model' => ['staticModelCall', 'calls Order::find()'],
-    'any static call on a model' => ['staticStatuses', 'calls Order::statuses()'],
-    '::query() on anything' => ['queryOnAnything', 'calls ReportQuery::query()'],
-    'the DB facade' => ['databaseFacade', 'calls DB::table()'],
-    'loadCount' => ['loadCount', 'calls ->loadCount()'],
-    'loadMissing' => ['loadMissing', 'calls ->loadMissing()'],
-    'fresh' => ['fresh', 'calls ->fresh()'],
-    'a relation through @mixin' => ['relationThroughMixin', 'calls ->lines(), a relationship of Order,'],
-    'a relation with no terminal method' => ['relationWithoutTerminal', 'calls ->lines(), a relationship of Order,'],
-    'a relation on a typed property' => ['relationOnProperty', 'calls ->user(), a relationship of Order,'],
-    'a relation inside a closure' => ['relationInClosure', 'calls ->lines(), a relationship of Order,'],
-    'a nullsafe relation' => ['nullsafeRelation', 'calls ->lines(), a relationship of Order,'],
-]);
+})->with(fetchCases());
 
 it('reports every fetch, one finding per method', function () {
-    expect(fetchMessages(FetchingResource::class))->toHaveCount(12);
+    expect(fetchMessages(FetchingResource::class))->toHaveCount(count(fetchCases()));
 });
 
 it('names the resource and tells the developer where to load the data', function () {
     expect((new ResourceFetchInspector)(objectDescription(FetchingResource::class)))
-        ->toStartWith('Expecting '.FetchingResource::class.' to fetch nothing, but staticModelCall() calls Order::find() on line 21.')
+        ->toStartWith('Expecting '.FetchingResource::class.' to fetch nothing, but staticModelCall() calls Order::find() on line '.lineOf(FetchingResource::class, 'return Order::find(1);').'.')
         ->toEndWith('Load the data in the controller, eager-loading the relations it needs, and pass it in instead.');
 });
 
