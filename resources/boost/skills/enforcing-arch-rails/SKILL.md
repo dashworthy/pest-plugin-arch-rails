@@ -1,6 +1,6 @@
 ---
 name: enforcing-arch-rails
-description: Use when adding or changing a queued job, notification, mailable, Eloquent model, form request, controller, API resource, query or raw SQL, permission, module directory, or an arch test that demands test coverage, in a project that has dashworthy/pest-plugin-arch-rails installed. The package ships eighteen Pest expectations that enforce dispatch, table-naming, mass-assignment, channel, mail-template, authorization, form-request, resource-action naming, API-resource, resource-shaping, SQL-placement, directory and test-coverage conventions; this skill says which verb covers which case, how to read a failure, and how to scope or exempt a class.
+description: Use when adding or changing a queued job, notification, mailable, Eloquent model, form request, controller, API resource, query or raw SQL, permission, module directory, or an arch test that demands test coverage, in a project that has dashworthy/pest-plugin-arch-rails installed. The package ships eighteen Pest expectations that enforce dispatch, table-naming, mass-assignment, stored-key, channel, mail-template, authorization, form-request, resource-action naming, API-resource, resource-shaping, SQL-placement, directory and test-coverage conventions; this skill says which verb covers which case, how to read a failure, and how to scope or exempt a class.
 ---
 
 # Enforcing architecture rules with pest-plugin-arch-rails
@@ -21,6 +21,7 @@ classes.
 | a notification | `toDeclareNotificationChannels()` |
 | a mailable | `toUseMarkdownMailTemplates()` |
 | an Eloquent model | `toMatchTableName()` and `toGuardMassAssignment()` |
+| a migration or model column that names a related row, such as `reported_by_name` | `toStoreKeysNotCopies()` |
 | a form request | `toAuthorizeWithGate()` |
 | a controller | `toUseFormRequests()` |
 | a controller's name or its public actions | `toUseResourceVerbs()` |
@@ -174,6 +175,11 @@ narrow the layer with `->ignoring(...)`.
   or a `DB::listen()` check while the resource resolves in tests.
 - `toWriteNoSql()` reads only upper-case SQL text in strings, and does not read
   enums unless a rule selects them.
+- `toStoreKeysNotCopies()` reads the live schema, so it needs a test that
+  boots the app and migrates the test database; without one it fails and says
+  so. It sees a relation only through a declared `BelongsTo` return type, and
+  does not read inside JSON columns. Fix a failure by storing the key and
+  reading the name through the relation, not by renaming the column.
 - Configuration mistakes in a rule (a `**` wildcard, an empty suffix, an
   unknown `$skip` kind, a directory type that does not exist) throw when the
   rule is built. Fix the rule; do not wrap it.

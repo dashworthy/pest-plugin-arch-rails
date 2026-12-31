@@ -5,7 +5,7 @@ Pest expectations, grouped by area:
 
 - Messaging: `toBeQueued`, `toBeQueuedAfterCommit`, `toBeSync`,
   `toDeclareNotificationChannels`, `toUseMarkdownMailTemplates`
-- Models: `toMatchTableName`, `toGuardMassAssignment`
+- Models: `toMatchTableName`, `toGuardMassAssignment`, `toStoreKeysNotCopies`
 - Http: `toAuthorizeWithGate`, `toUseFormRequests`, `toUseResourceVerbs`,
   `toReturnJsonResources`, `toFetchNothing`, `toWordNothing`, `toMatchGateAbilities`
 - Queries: `toWriteNoSql`
@@ -35,6 +35,11 @@ Rules:
 - When `toHaveTests()` fails, it names the exact test path to create. Create
   the test at that path. Do not add the class to the `$exempt` list to silence
   it.
+- Where a `toStoreKeysNotCopies()` rule covers a model, store a foreign key
+  to the related row, with `nullOnDelete()`, and read its name and email
+  through the relation. Do not add a `{relation}_name` or `{relation}_email`
+  column, beside the key or in its place, and do not keep one to show a
+  deleted person: a null key reads as a deleted person.
 - Where a `toUseFormRequests()` rule covers a controller, validate in a form
   request. Do not take a plain `Request` or call `->validate()` in the action.
 - Where a `toUseResourceVerbs()` rule covers a controller, name an invokable
