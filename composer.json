@@ -37,6 +37,7 @@
             "Dashworthy\\PestPluginArchRails\\": "src/"
         },
         "files": [
+            "src/Concurrency/Autoload.php",
             "src/Coverage/Autoload.php",
             "src/Http/Autoload.php",
             "src/Messaging/Autoload.php",
