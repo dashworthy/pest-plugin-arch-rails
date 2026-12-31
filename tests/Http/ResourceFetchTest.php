@@ -1,5 +1,7 @@
 <?php
 
+require_once __DIR__.'/../Fixtures/Stubs/framework.php';
+
 use Dashworthy\PestPluginArchRails\Http\ResourceFetchInspector;
 use Dashworthy\PestPluginArchRails\Tests\Fixtures\Resources\FetchingResource;
 use Dashworthy\PestPluginArchRails\Tests\Fixtures\Resources\OrderLineResource;
