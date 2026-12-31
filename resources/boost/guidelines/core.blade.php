@@ -6,8 +6,9 @@ Pest expectations, grouped by area:
 - Messaging: `toBeQueued`, `toBeQueuedAfterCommit`, `toBeSync`,
   `toDeclareNotificationChannels`, `toUseMarkdownMailTemplates`
 - Models: `toMatchTableName`, `toGuardMassAssignment`
-- Http: `toAuthorizeWithGate`, `toUseFormRequests`, `toUseResourceVerbs`,
-  `toReturnJsonResources`, `toFetchNothing`, `toWordNothing`, `toMatchGateAbilities`
+- Http: `toAuthorizeWithGate`, `toUseFormRequests`, `toBuildNoClosureRules`,
+  `toUseResourceVerbs`, `toReturnJsonResources`, `toFetchNothing`, `toWordNothing`,
+  `toMatchGateAbilities`
 - Queries: `toWriteNoSql`
 - Modules: `toUseApprovedDirectories`, `toUseDirectorySuffixes`
 - Coverage: `toHaveTests`
@@ -37,6 +38,11 @@ Rules:
   it.
 - Where a `toUseFormRequests()` rule covers a controller, validate in a form
   request. Do not take a plain `Request` or call `->validate()` in the action.
+- Where a `toBuildNoClosureRules()` rule covers a form request, write each
+  check Laravel's own rules do not make as a rule class or an after-validator
+  that `after()` returns, and test it on its own. Do not put a closure, a
+  first-class callable or `Closure $fail` in the request, its traits or the
+  helpers `rules()` calls.
 - Where a `toUseResourceVerbs()` rule covers a controller, name an invokable
   controller for a resource action, such as `StoreOrderReviewController`, and
   give a resource controller only `index()` to `destroy()`. Rename a domain
