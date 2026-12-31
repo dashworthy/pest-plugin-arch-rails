@@ -22,7 +22,7 @@ registers its own verbs, and has its own page covering usage, configuration and
 edge cases:
 
 - [Messaging](docs/messaging.md): queued jobs, notifications and mailables
-- [Models](docs/models.md): Eloquent table names and mass assignment
+- [Models](docs/models.md): Eloquent table names, mass assignment and stored keys
 - [Http](docs/http.md): form requests, controllers, API resources and permissions
 - [Queries](docs/queries.md): where SQL may be written
 - [Modules](docs/modules.md): directory and naming rules for modular (DDD) code
@@ -39,6 +39,7 @@ edge cases:
 | [Messaging](docs/messaging.md) | `toUseMarkdownMailTemplates()` | `content()` names a markdown template rather than a plain view |
 | [Models](docs/models.md) | `toMatchTableName()` | an Eloquent model resolves the table its class name implies |
 | [Models](docs/models.md) | `toGuardMassAssignment()` | a model declares `$fillable` or `$guarded`, or relies on the fully guarded default |
+| [Models](docs/models.md) | `toStoreKeysNotCopies($copied, $relatedPrefixes)` | (against the migrated test database) a model's table stores a key to a related row, never a copy of its `name` or `email` such as `reported_by_name` |
 | [Http](docs/http.md) | `toAuthorizeWithGate($expectedAbility)` | what `authorize()` returns depends on a gate check, of the ability `$expectedAbility` derives from the class name when given |
 | [Http](docs/http.md) | `toUseFormRequests()` | every public controller action takes a form request (or no request) and does not validate inline |
 | [Http](docs/http.md) | `toBuildNoClosureRules()` | a form request, its traits and parents, and the classes `rules()` calls build no closure, first-class callable, `Closure` or arrow-function rule |
