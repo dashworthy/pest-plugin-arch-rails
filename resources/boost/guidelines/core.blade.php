@@ -53,8 +53,11 @@ Rules:
   class to `allowedIn` to silence the rule.
 - Where a `toFetchNothing()` rule covers a resource, load data in the
   controller, eager-loading the relations the resource reads, and pass it in.
-  Do not call a model's static methods, `::query()`, `DB`, `load()` or a
-  relationship method such as `$this->lines()` in the resource.
+  Where it covers a validation rule or an after-validator, move a check that
+  must hold when the write runs into a precondition of the write's action, or
+  pass the loaded value in. In the class, do not call a model's static
+  methods, `::query()`, `DB`, `load()`, a relationship method such as
+  `$this->lines()`, or any method of a query builder passed in.
 - Where a `toWordNothing()` rule covers a resource, return raw values (names,
   ids, counts, seconds, ISO 8601 times, enum values) and write the words in the
   frontend. Do not build sentences, pluralise, format dates for people or
