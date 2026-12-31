@@ -1,12 +1,14 @@
 ## Architecture rules
 
-This project installs `dashworthy/pest-plugin-arch-rails`, which registers fourteen
+This project installs `dashworthy/pest-plugin-arch-rails`, which registers seventeen
 Pest expectations, grouped by area:
 
 - Messaging: `toBeQueued`, `toBeQueuedAfterCommit`, `toBeSync`,
   `toDeclareNotificationChannels`, `toUseMarkdownMailTemplates`
 - Models: `toMatchTableName`, `toGuardMassAssignment`
-- Http: `toAuthorizeWithGate`, `toUseFormRequests`, `toReturnJsonResources`, `toMatchGateAbilities`
+- Http: `toAuthorizeWithGate`, `toUseFormRequests`, `toReturnJsonResources`,
+  `toFetchNothing`, `toWordNothing`, `toMatchGateAbilities`
+- Queries: `toWriteNoSql`
 - Modules: `toUseApprovedDirectories`, `toUseDirectorySuffixes`
 - Coverage: `toHaveTests`
 
@@ -16,7 +18,7 @@ Rules:
   exception is `toMatchGateAbilities`, which takes a list of permission names.
 - Give each verb its own `arch()` call: Pest applies `->extending(...)` and
   similar selectors only to the first verb in a chain.
-- When you add a notification, mailable, job, model, controller or form request, add or
+- When you add a notification, mailable, job, model, controller, form request or API resource, add or
   extend the `arch()` test that covers it rather than leaving the new class
   unasserted.
 - Prefer asserting a deliberate choice (`toBeSync()`) over excluding a class
@@ -38,3 +40,17 @@ Rules:
 - Where a `toReturnJsonResources()` rule covers a controller, give every
   action a `JsonResource` subclass as its return type. Create a resource
   rather than returning an array or model.
+- Where a `toWriteNoSql()` rule covers a class, write no SQL there: no
+  `selectRaw()`, `whereRaw()`, `DB::raw()`, `DB::table()`, query `join()` or
+  `union()`, or SQL text in a string. Read through Eloquent models,
+  relationships and the query builder's own methods, or move the query into a
+  class the rule's `allowedIn` list names (or one extending it). Do not add a
+  class to `allowedIn` to silence the rule.
+- Where a `toFetchNothing()` rule covers a resource, load data in the
+  controller, eager-loading the relations the resource reads, and pass it in.
+  Do not call a model's static methods, `::query()`, `DB`, `load()` or a
+  relationship method such as `$this->lines()` in the resource.
+- Where a `toWordNothing()` rule covers a resource, return raw values (names,
+  ids, counts, seconds, ISO 8601 times, enum values) and write the words in the
+  frontend. Do not build sentences, pluralise, format dates for people or
+  translate in the resource.

@@ -3,6 +3,9 @@
 use Dashworthy\PestPluginArchRails\Http\GateAbilities;
 use Dashworthy\PestPluginArchRails\Http\GateAbilityInspector;
 use Dashworthy\PestPluginArchRails\Http\GateAuthorizationInspector;
+use Dashworthy\PestPluginArchRails\Http\ResourceFetchInspector;
+use Dashworthy\PestPluginArchRails\Http\ResourceWordingInspector;
+use Dashworthy\PestPluginArchRails\Tests\Fixtures\Queries\DynamicQueries;
 use Dashworthy\PestPluginArchRails\Tests\Fixtures\Requests\AliasedGateRequest;
 use Dashworthy\PestPluginArchRails\Tests\Fixtures\Requests\AndCombinedRequest;
 use Dashworthy\PestPluginArchRails\Tests\Fixtures\Requests\ApostropheAbilityRequest;
@@ -20,6 +23,10 @@ use Dashworthy\PestPluginArchRails\Tests\Fixtures\Requests\MultilineGateRequest;
 use Dashworthy\PestPluginArchRails\Tests\Fixtures\Requests\ReturnsTrueAfterGateRequest;
 use Dashworthy\PestPluginArchRails\Tests\Fixtures\Requests\TraitAuthorizedRequest;
 use Dashworthy\PestPluginArchRails\Tests\Fixtures\Requests\UserCanRequest;
+use Dashworthy\PestPluginArchRails\Tests\Fixtures\Resources\OrderResource;
+use Dashworthy\PestPluginArchRails\Tests\Fixtures\Resources\RawOrderResource;
+use Dashworthy\PestPluginArchRails\Tests\Fixtures\Resources\ShapingRequest;
+use Dashworthy\PestPluginArchRails\Tests\Fixtures\Resources\UntypedReceiverResource;
 use PHPUnit\Framework\ExpectationFailedException;
 
 function hardeningAbilities(): array
@@ -152,4 +159,26 @@ it('does not let alsoChecked hide an ability no permission backs', function () {
     $inspect = new GateAbilityInspector(hardeningAbilities(), ['vendored_ability']);
 
     expect($inspect(['posts.update', 'admin:read']))->toHaveCount(1);
+});
+
+it('reports ::query() on a dynamic class in a resource', function () {
+    expect((new ResourceFetchInspector)(objectDescription(DynamicQueries::class)))->toContain('calls $class::query()');
+});
+
+it('passes a resource that guards against queries with DB::listen in a trait', function () {
+    expect((new ResourceFetchInspector)->findings(objectDescription(OrderResource::class)))->toBe([]);
+});
+
+it('counts a relation-named call on an untyped variable as a relationship call', function () {
+    expect((new ResourceFetchInspector)(objectDescription(UntypedReceiverResource::class)))
+        ->toContain('calls ->lines(), a relationship of Order,');
+});
+
+it('does not word an exception message, a lookup key or a comparison', function () {
+    expect((new ResourceWordingInspector)->findings(objectDescription(RawOrderResource::class)))->toBe([]);
+});
+
+it('passes a resource with no wording and no fetching at all', function () {
+    expect((new ResourceWordingInspector)->findings(objectDescription(ShapingRequest::class)))->toBe([])
+        ->and((new ResourceFetchInspector)->findings(objectDescription(ShapingRequest::class)))->toBe([]);
 });

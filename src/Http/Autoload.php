@@ -8,6 +8,8 @@ use Dashworthy\PestPluginArchRails\Http\FormRequestInspector;
 use Dashworthy\PestPluginArchRails\Http\GateAbilityInspector;
 use Dashworthy\PestPluginArchRails\Http\GateAuthorizationInspector;
 use Dashworthy\PestPluginArchRails\Http\JsonResourceInspector;
+use Dashworthy\PestPluginArchRails\Http\ResourceFetchInspector;
+use Dashworthy\PestPluginArchRails\Http\ResourceWordingInspector;
 use Pest\Arch\Contracts\ArchExpectation;
 use Pest\Expectation;
 use PHPUnit\Framework\Assert;
@@ -59,4 +61,20 @@ expect()->extend('toUseFormRequests', function (): ArchExpectation {
  */
 expect()->extend('toReturnJsonResources', function (): ArchExpectation {
     return Rule::fromInspector($this, new JsonResourceInspector);
+});
+
+/*
+ | An API resource only shapes what its caller loaded: it starts no query.
+ */
+expect()->extend('toFetchNothing', function (): ArchExpectation {
+    return Rule::fromFindings($this, new ResourceFetchInspector);
+});
+
+/*
+ | An API resource returns raw data and leaves the words to the frontend.
+ |
+ | $allowEnumLabels: false to count an enum's ->label() and ->tone() as words.
+ */
+expect()->extend('toWordNothing', function (bool $allowEnumLabels = true): ArchExpectation {
+    return Rule::fromFindings($this, new ResourceWordingInspector($allowEnumLabels));
 });

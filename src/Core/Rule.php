@@ -94,4 +94,32 @@ final class Rule
             $line,
         );
     }
+
+    /**
+     * Adapts a locating inspector: the failure reports its first finding's message and points at that finding's line.
+     * A finding inside a trait is in another file than the one arch reports, so it points at the class's declaration.
+     *
+     * @param  Expectation<array<int, string>|string>  $expectation
+     */
+    public static function fromFindings(Expectation $expectation, LocatingInspector $inspector): ArchExpectation
+    {
+        $last = new class
+        {
+            public ?Finding $finding = null;
+        };
+
+        return self::make(
+            $expectation,
+            function (ObjectDescription $object, ?string &$detail) use ($inspector, $last): bool {
+                $last->finding = $inspector->findings($object)[0] ?? null;
+                $detail = $last->finding?->message;
+
+                return ! $last->finding instanceof Finding;
+            },
+            fn (Violation $violation, ?string $detail): string => $detail ?? 'Expecting this class to satisfy the rule, but it does not.',
+            fn (string $path): int => $last->finding instanceof Finding && realpath($last->finding->file) === $path
+                ? $last->finding->line
+                : LineFinder::declaration()($path),
+        );
+    }
 }

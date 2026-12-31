@@ -41,7 +41,8 @@
             "src/Http/Autoload.php",
             "src/Messaging/Autoload.php",
             "src/Models/Autoload.php",
-            "src/Modules/Autoload.php"
+            "src/Modules/Autoload.php",
+            "src/Queries/Autoload.php"
         ]
     },
     "autoload-dev": {
