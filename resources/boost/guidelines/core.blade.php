@@ -14,6 +14,7 @@ Pest expectations, grouped by area:
 - Http: `toAuthorizeWithGate`, `toUseFormRequests`, `toUseResourceVerbs`,
   `toReturnJsonResources`, `toFetchNothing`, `toWordNothing`, `toMatchGateAbilities`
 - Queries: `toWriteNoSql`
+- Concurrency: `toWriteOnlyLockedRows`
 - Modules: `toUseApprovedDirectories`, `toUseDirectorySuffixes`
 - Coverage: `toHaveTests`
 
@@ -71,6 +72,11 @@ Rules:
   relationships and the query builder's own methods, or move the query into a
   class the rule's `allowedIn` list names (or one extending it). Do not add a
   class to `allowedIn` to silence the rule.
+- Where a `toWriteOnlyLockedRows()` rule covers an action, re-read every row
+  it writes under a lock in the action itself, such as
+  `$data->project->stories()->lockForUpdate()->findOrFail($data->story->id)`,
+  and write to that variable. Do not write to `$data->story` or a row read
+  without a lock, and do not rely on a lock a precondition took.
 - Where a `toFetchNothing()` rule covers a resource, load data in the
   controller, eager-loading the relations the resource reads, and pass it in.
   Where it covers a validation rule or an after-validator, move a check that

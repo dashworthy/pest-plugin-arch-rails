@@ -25,6 +25,7 @@ edge cases:
 - [Models](docs/models.md): Eloquent table names, mass assignment and stored keys
 - [Http](docs/http.md): form requests, controllers, API resources and permissions
 - [Queries](docs/queries.md): where SQL may be written
+- [Concurrency](docs/concurrency.md): row locks before writes in actions
 - [Modules](docs/modules.md): directory and naming rules for modular (DDD) code
 - [Coverage](docs/coverage.md): every class has a test at the mirrored path
 
@@ -50,6 +51,7 @@ edge cases:
 | [Http](docs/http.md) | `toWordNothing($allowEnumLabels)` | an API resource returns raw data: no concatenated or literal words, wording functions or human date formats (and, when `$allowEnumLabels` is false, no `->label()` or `->tone()`) |
 | [Http](docs/http.md) | `toMatchGateAbilities($directories, $alsoChecked, $withArguments)` | (on a list of permission names) every permission is checked somewhere (a Gate call, `->can()`, `can:` middleware or `@can`), and every checked ability is a permission |
 | [Queries](docs/queries.md) | `toWriteNoSql($allowedIn)` | the class writes no SQL (raw builder methods, query joins and unions, `DB` queries, `Expression`, SQL text), unless it is or extends one of `$allowedIn` |
+| [Concurrency](docs/concurrency.md) | `toWriteOnlyLockedRows()` | every model row the class writes (`save`, `update`, `delete`, `increment`, a pivot `sync` or `attach` and the rest) is one it read in the same class under `lockForUpdate()` or `sharedLock()`, or created |
 | [Modules](docs/modules.md) | `toUseApprovedDirectories($directories, $beneath)` | every class in a module sits in an approved directory, and is the type that directory names |
 | [Modules](docs/modules.md) | `toUseDirectorySuffixes($suffixes, $beneath)` | a class in a module's directory, however deeply nested, ends in the suffix that directory calls for |
 | [Coverage](docs/coverage.md) | `toHaveTests($map, $suffix, $skip, $exempt)` | every class under a mapped source directory has a test file at the mirrored position |
