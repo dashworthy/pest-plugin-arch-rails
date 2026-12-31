@@ -19,12 +19,6 @@ use PhpParser\NodeTraverser;
 use PhpParser\NodeVisitorAbstract;
 use ReflectionClass;
 
-/**
- * One member of a class as its source declares it: a method, a property or a constant, with the file it is written in.
- *
- * A class is read as its own declaration plus every trait it uses, however deeply nested, since `->classes()` never
- * selects a trait on its own. Parents are not read: a parent in the selection is inspected in its own right.
- */
 final readonly class ClassMember
 {
     /** @var list<string> */
@@ -38,8 +32,6 @@ final readonly class ClassMember
     ) {}
 
     /**
-     * Every method, property and constant the class and its traits declare, in source order.
-     *
      * @param  ReflectionClass<object>  $class
      * @return list<self>
      */
@@ -61,11 +53,7 @@ final readonly class ClassMember
     }
 
     /**
-     * Every node in the member the callback describes as a violation, with its line, in line order and one per line: the leftmost
-     * on a line.
-     * Closures, arrow functions and anonymous classes inside the member are read as part of it.
-     *
-     * @param  callable(Node, list<Node>): ?string  $describe  given the node and its ancestors, nearest last
+     * @param  callable(Node, list<Node>): ?string  $describe
      * @return list<array{string, int}>
      */
     public function violations(callable $describe): array
@@ -130,9 +118,6 @@ final readonly class ClassMember
     }
 
     /**
-     * Where a failure says the member is: its name, and the trait that declares it when that is not the class, so a
-     * line number that follows reads as a line of that trait.
-     *
      * @param  ReflectionClass<object>  $class
      */
     public function describedIn(ReflectionClass $class): string
@@ -143,8 +128,6 @@ final readonly class ClassMember
     }
 
     /**
-     * The `use` imports of the file declaring the class, as fully qualified names.
-     *
      * @param  ReflectionClass<object>  $class
      * @return list<string>
      */
@@ -180,8 +163,6 @@ final readonly class ClassMember
     }
 
     /**
-     * The class's own declaration and its traits', each with its file. A trait reached twice is read once.
-     *
      * @param  ReflectionClass<object>  $class
      * @param  array<string, true>  $seen
      * @return list<array{string, ClassLike}>
@@ -237,9 +218,6 @@ final readonly class ClassMember
         return null;
     }
 
-    /**
-     * How a failure names the member: a statement declaring several properties or constants is named by its first.
-     */
     private static function describe(Node $statement): ?string
     {
         return match (true) {

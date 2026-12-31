@@ -29,25 +29,11 @@ use PhpParser\Node\Scalar\String_;
 use PHPUnit\Architecture\Elements\ObjectDescription;
 use ReflectionClass;
 
-/**
- * Decides whether a class writes SQL: raw query-builder methods, query joins and unions, queries through the DB facade,
- * raw expressions, or SQL text in a string.
- *
- * A class that is, or extends, one of the allowed classes passes untouched: that is where SQL belongs, such as a data
- * grid that selects computed columns. Every other class is read whole: each method, with the closures and arrow
- * functions inside it, each property default and each constant, and the same in every trait it uses.
- *
- * Collections and Str and Arr also have join() and union(), so those count only when they look like a query: a join
- * given three or more arguments, or a table and a closure or a qualified column; a union given anything other than an
- * array or a collection. Static join() and union() count only on a model.
- */
 final readonly class SqlInspector implements LocatingInspector
 {
     private const string EXPRESSION = Expression::class;
 
     /**
-     * Query-builder methods that take SQL or a subquery, whichever class they are called on.
-     *
      * @var list<string>
      */
     private const array RAW_METHODS = [
@@ -71,24 +57,19 @@ final readonly class SqlInspector implements LocatingInspector
     ];
 
     /**
-     * Query-builder joins no collection or helper has, so they always count.
-     *
      * @var list<string>
      */
     private const array JOIN_METHODS = ['joinwhere', 'leftjoin', 'leftjoinwhere', 'rightjoin', 'rightjoinwhere'];
 
     /**
-     * Calls that turn a value into an array or collection, so a union of one is a collection's union.
-     *
      * @var list<string>
      */
     private const array COLLECTION_CALLS = ['all', 'collect', 'toarray', 'values', 'keys'];
 
-    /** The longest stretch of a string a failure quotes. */
     private const int QUOTED = 60;
 
     /**
-     * @param  list<class-string>  $allowedIn  classes, and their subclasses, that may write SQL
+     * @param  list<class-string>  $allowedIn
      */
     public function __construct(private array $allowedIn = []) {}
 
@@ -132,8 +113,6 @@ final readonly class SqlInspector implements LocatingInspector
     }
 
     /**
-     * What the node does that writes SQL, or null when it writes none.
-     *
      * @param  ReflectionClass<object>  $class
      */
     private function describe(Node $node, ReflectionClass $class): ?string
@@ -210,9 +189,6 @@ final readonly class SqlInspector implements LocatingInspector
             : null;
     }
 
-    /**
-     * The interpolated string's text, with each interpolated value replaced by the placeholder.
-     */
     private function joinParts(InterpolatedString $string, string $placeholder): string
     {
         return implode('', array_map(
@@ -236,8 +212,6 @@ final readonly class SqlInspector implements LocatingInspector
     }
 
     /**
-     * The call's positional arguments; a call that unpacks a variadic or passes a callable reference has none.
-     *
      * @param  array<Node>  $args
      * @return list<Expr>
      */

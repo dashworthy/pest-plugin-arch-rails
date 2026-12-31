@@ -38,18 +38,6 @@ use PhpParser\Node\Stmt\Case_;
 use PHPUnit\Architecture\Elements\ObjectDescription;
 use ReflectionClass;
 
-/**
- * Decides whether an API resource writes words, rather than returning raw data for the frontend to word.
- *
- * Every method, property default and constant is read, with closures, arrow functions and the resource's traits. A
- * resource fails when it joins strings with `.` or interpolates them, holds a string literal with a space or an
- * upper-case letter, or calls a function that writes words: sprintf(), number_format(), ucfirst(), __(), trans(),
- * implode() with a literal glue, Str::plural() and its kin, any Number method, or a human date format such as
- * ->format() or ->diffForHumans(). With enum labels disallowed, ->label() and ->tone() count too.
- *
- * Array keys and lookups, comparisons, match conditions, attributes and thrown exceptions are not output, so nothing
- * in them counts; nor does a literal passed straight to a call that does not word it, such as ->getAttribute('x').
- */
 final readonly class ResourceWordingInspector implements LocatingInspector
 {
     private const string STR = Str::class;
@@ -71,7 +59,6 @@ final readonly class ResourceWordingInspector implements LocatingInspector
     /** @var list<string> */
     private const array LABEL_METHODS = ['label', 'tone'];
 
-    /** The longest stretch of a string a failure quotes. */
     private const int QUOTED = 60;
 
     public function __construct(private bool $allowEnumLabels = true) {}
@@ -108,8 +95,6 @@ final readonly class ResourceWordingInspector implements LocatingInspector
     }
 
     /**
-     * What the node does that words its output, or null when it words nothing.
-     *
      * @param  list<Node>  $ancestors
      * @param  ReflectionClass<object>  $class
      */
@@ -165,9 +150,6 @@ final readonly class ResourceWordingInspector implements LocatingInspector
     }
 
     /**
-     * Whether any piece of text reads as words: it has a space or an upper-case letter. A snake_case or kebab-case
-     * token such as 'in_review', or a key built as $id.':'.$visit, is data.
-     *
      * @param  list<string>  $pieces
      */
     private function hasWords(array $pieces): bool
@@ -176,8 +158,6 @@ final readonly class ResourceWordingInspector implements LocatingInspector
     }
 
     /**
-     * The literal text in a concatenation or an interpolated string, read through nested concatenations.
-     *
      * @return list<string>
      */
     private function pieces(Node $node): array
@@ -193,10 +173,6 @@ final readonly class ResourceWordingInspector implements LocatingInspector
     }
 
     /**
-     * Whether the text is passed, alone or inside an array, a concatenation or a ternary, straight to a call that does
-     * not word it, such as ->getAttribute('Name') or DB::raw('... as total'): what that call does with it is its own
-     * business.
-     *
      * @param  list<Node>  $ancestors
      * @param  ReflectionClass<object>  $class
      */
@@ -217,8 +193,6 @@ final readonly class ResourceWordingInspector implements LocatingInspector
     }
 
     /**
-     * Whether the node is a call that does not word its arguments.
-     *
      * @param  ReflectionClass<object>  $class
      */
     private function isQuietCall(?Node $call, ReflectionClass $class): bool
@@ -228,9 +202,6 @@ final readonly class ResourceWordingInspector implements LocatingInspector
     }
 
     /**
-     * Whether the node sits where nothing is output: an array key or lookup, a comparison, a match or switch condition,
-     * an attribute, or a thrown exception.
-     *
      * @param  list<Node>  $ancestors
      */
     private function isNotOutput(Node $node, array $ancestors): bool

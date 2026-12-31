@@ -151,9 +151,6 @@ final class MethodSource
     }
 
     /**
-     * Parses a file with names resolved, keeping the most recently used files in memory, or returns no nodes when it
-     * cannot be read or does not parse.
-     *
      * @return array<Node>
      */
     public static function parseFile(string $file): array

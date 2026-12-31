@@ -24,22 +24,9 @@ use PhpParser\Node\Param;
 use PHPUnit\Architecture\Elements\ObjectDescription;
 use ReflectionClass;
 
-/**
- * Decides whether an API resource starts a query of its own, rather than only shaping what its caller loaded.
- *
- * Every method is read, with the closures and arrow functions inside it, and so is every trait the resource uses. A
- * resource fails when it calls a static method on a model or ::query() on anything, queries through the DB facade, calls
- * load(), loadMissing(), loadCount() or another method that loads or re-reads a model, or calls a relationship method,
- * which builds a query whether or not a terminal method follows. A relationship method is found on the models the
- * resource imports, names in @mixin, or types a property or parameter with.
- *
- * A model method that queries inside, and a relation read as a property before it is loaded, are invisible here.
- */
 final readonly class ResourceFetchInspector implements LocatingInspector
 {
     /**
-     * Methods that load relations or re-read a model, on whatever receiver.
-     *
      * @var list<string>
      */
     private const array LOADING_METHODS = [
@@ -64,8 +51,6 @@ final readonly class ResourceFetchInspector implements LocatingInspector
     ];
 
     /**
-     * Functions whose result is never a model, so a call on it is not a relationship call.
-     *
      * @var list<string>
      */
     private const array NOT_MODELS = ['auth', 'request'];
@@ -106,8 +91,6 @@ final readonly class ResourceFetchInspector implements LocatingInspector
     }
 
     /**
-     * What the node does that fetches data, or null when it fetches none.
-     *
      * @param  list<Node>  $ancestors
      * @param  ReflectionClass<object>  $class
      * @param  array<string, list<string>>  $relations
@@ -162,9 +145,6 @@ final readonly class ResourceFetchInspector implements LocatingInspector
     }
 
     /**
-     * Whether the receiver of a call is plainly not a model: request() or auth(), or a variable whose parameter in
-     * the enclosing function is typed without one.
-     *
      * @param  list<Node>  $ancestors
      */
     private function isNotAModel(Expr $receiver, array $ancestors): bool

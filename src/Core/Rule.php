@@ -96,9 +96,6 @@ final class Rule
     }
 
     /**
-     * Adapts a locating inspector: the failure reports its first finding's message and points at that finding's line.
-     * A finding inside a trait is in another file than the one arch reports, so it points at the class's declaration.
-     *
      * @param  Expectation<array<int, string>|string>  $expectation
      */
     public static function fromFindings(Expectation $expectation, LocatingInspector $inspector): ArchExpectation

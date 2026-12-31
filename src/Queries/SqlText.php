@@ -4,14 +4,6 @@ declare(strict_types=1);
 
 namespace Dashworthy\PestPluginArchRails\Queries;
 
-/**
- * Decides whether a string holds SQL text.
- *
- * Only upper-case keywords count, as SQL is conventionally written, so prose and identifiers never match. One clause
- * that only SQL has (SELECT, GROUP BY, CASE WHEN, IS NULL, LEFT JOIN, an upper-case SQL function call such as
- * COALESCE( or CONCAT() is enough; otherwise two different weaker keywords (FROM, WHERE, AND, NULL, THEN, IN (, ...)
- * must appear together.
- */
 final class SqlText
 {
     /** @var list<string> */

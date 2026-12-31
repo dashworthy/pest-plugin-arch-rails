@@ -13,9 +13,6 @@ use Pest\Arch\Contracts\ArchExpectation;
  | ExpectationPipeline and the lazy arch evaluation never runs.
  */
 
-/*
- | $allowedIn: classes that may write SQL, as may every class extending one.
- */
 expect()->extend('toWriteNoSql', function (array $allowedIn = []): ArchExpectation {
     return Rule::fromFindings($this, new SqlInspector($allowedIn));
 });
