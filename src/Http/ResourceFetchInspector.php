@@ -71,9 +71,9 @@ final readonly class ResourceFetchInspector implements LocatingInspector
 
     private const string RESOURCE_ADVICE = 'Load the data in the controller, eager-loading the relations it needs, and pass it in instead.';
 
-    private const string RULE_ADVICE = "Move the check into a precondition of the write's action, which reads under the action's lock, or pass the loaded value in from the form request.";
+    private const string RULE_ADVICE = "Move the check into a precondition of the write's action, which reads under the action's lock.";
 
-    private const string ADVICE = "Pass in the data it reads, loaded by its caller. A check that must hold when a write runs belongs in a precondition of the write's action.";
+    private const string ADVICE = "Move a check that must hold when a write runs into a precondition of the write's action, which reads under the action's lock. Otherwise pass in the data it reads, loaded by its caller.";
 
     public function __invoke(ObjectDescription $object): ?string
     {

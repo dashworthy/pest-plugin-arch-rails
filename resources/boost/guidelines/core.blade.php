@@ -1,18 +1,14 @@
 ## Architecture rules
 
-This project installs `dashworthy/pest-plugin-arch-rails`, which registers eighteen
+This project installs `dashworthy/pest-plugin-arch-rails`, which registers twenty-two
 Pest expectations, grouped by area:
 
 - Messaging: `toBeQueued`, `toBeQueuedAfterCommit`, `toBeSync`,
   `toDeclareNotificationChannels`, `toUseMarkdownMailTemplates`
-- Models: `toMatchTableName`, `toGuardMassAssignment`
-- Http: `toAuthorizeWithGate`, `toUseFormRequests`, `toThrowNoValidationExceptions`,
-- Http: `toAuthorizeWithGate`, `toUseFormRequests`, `toBuildNoClosureRules`,
-  `toUseResourceVerbs`, `toReturnJsonResources`, `toFetchNothing`, `toWordNothing`,
-  `toMatchGateAbilities`
 - Models: `toMatchTableName`, `toGuardMassAssignment`, `toStoreKeysNotCopies`
-- Http: `toAuthorizeWithGate`, `toUseFormRequests`, `toUseResourceVerbs`,
-  `toReturnJsonResources`, `toFetchNothing`, `toWordNothing`, `toMatchGateAbilities`
+- Http: `toAuthorizeWithGate`, `toUseFormRequests`, `toBuildNoClosureRules`,
+  `toThrowNoValidationExceptions`, `toUseResourceVerbs`, `toReturnJsonResources`,
+  `toFetchNothing`, `toWordNothing`, `toMatchGateAbilities`
 - Queries: `toWriteNoSql`
 - Concurrency: `toWriteOnlyLockedRows`
 - Modules: `toUseApprovedDirectories`, `toUseDirectorySuffixes`
@@ -80,8 +76,8 @@ Rules:
 - Where a `toFetchNothing()` rule covers a resource, load data in the
   controller, eager-loading the relations the resource reads, and pass it in.
   Where it covers a validation rule or an after-validator, move a check that
-  must hold when the write runs into a precondition of the write's action, or
-  pass the loaded value in. In the class, do not call a model's static
+  must hold when the write runs into a precondition of the write's action,
+  which reads under its lock. In the class, do not call a model's static
   methods, `::query()`, `DB`, `load()`, a relationship method such as
   `$this->lines()`, or any method of a query builder passed in.
 - Where a `toWordNothing()` rule covers a resource, return raw values (names,

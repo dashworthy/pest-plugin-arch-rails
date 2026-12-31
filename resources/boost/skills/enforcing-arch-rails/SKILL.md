@@ -1,16 +1,12 @@
 ---
 name: enforcing-arch-rails
-description: Use when adding or changing a queued job, notification, mailable, Eloquent model, form request, controller, API resource, query or raw SQL, permission, module directory, or an arch test that demands test coverage, in a project that has dashworthy/pest-plugin-arch-rails installed. The package ships eighteen Pest expectations that enforce dispatch, table-naming, mass-assignment, channel, mail-template, authorization, form-request, validation-exception placement, resource-action naming, API-resource, resource-shaping, SQL-placement, directory and test-coverage conventions; this skill says which verb covers which case, how to read a failure, and how to scope or exempt a class.
-description: Use when adding or changing a queued job, notification, mailable, Eloquent model, form request, controller, API resource, query or raw SQL, permission, module directory, or an arch test that demands test coverage, in a project that has dashworthy/pest-plugin-arch-rails installed. The package ships eighteen Pest expectations that enforce dispatch, table-naming, mass-assignment, channel, mail-template, authorization, form-request, closure-rule, resource-action naming, API-resource, resource-shaping, SQL-placement, directory and test-coverage conventions; this skill says which verb covers which case, how to read a failure, and how to scope or exempt a class.
-description: Use when adding or changing a queued job, notification, mailable, Eloquent model, form request, validation rule, after-validator, controller, API resource, query or raw SQL, permission, module directory, or an arch test that demands test coverage, in a project that has dashworthy/pest-plugin-arch-rails installed. The package ships eighteen Pest expectations that enforce dispatch, table-naming, mass-assignment, channel, mail-template, authorization, form-request, resource-action naming, API-resource, resource-shaping, stateless-validation, SQL-placement, directory and test-coverage conventions; this skill says which verb covers which case, how to read a failure, and how to scope or exempt a class.
-description: Use when adding or changing a queued job, notification, mailable, Eloquent model, form request, controller, API resource, query or raw SQL, permission, module directory, or an arch test that demands test coverage, in a project that has dashworthy/pest-plugin-arch-rails installed. The package ships eighteen Pest expectations that enforce dispatch, table-naming, mass-assignment, stored-key, channel, mail-template, authorization, form-request, resource-action naming, API-resource, resource-shaping, SQL-placement, directory and test-coverage conventions; this skill says which verb covers which case, how to read a failure, and how to scope or exempt a class.
-description: Use when adding or changing a queued job, notification, mailable, Eloquent model, form request, controller, API resource, query or raw SQL, action that writes a row, permission, module directory, or an arch test that demands test coverage, in a project that has dashworthy/pest-plugin-arch-rails installed. The package ships eighteen Pest expectations that enforce dispatch, table-naming, mass-assignment, channel, mail-template, authorization, form-request, resource-action naming, API-resource, resource-shaping, SQL-placement, row-locking, directory and test-coverage conventions; this skill says which verb covers which case, how to read a failure, and how to scope or exempt a class.
+description: Use when adding or changing a queued job, notification, mailable, Eloquent model, form request, validation rule, after-validator, controller, API resource, query or raw SQL, action that writes a row, permission, module directory, or an arch test that demands test coverage, in a project that has dashworthy/pest-plugin-arch-rails installed. The package ships twenty-two Pest expectations that enforce dispatch, table-naming, mass-assignment, stored-key, channel, mail-template, authorization, form-request, closure-rule, validation-exception placement, resource-action naming, API-resource, resource-shaping, stateless-validation, SQL-placement, row-locking, directory and test-coverage conventions; this skill says which verb covers which case, how to read a failure, and how to scope or exempt a class.
 ---
 
 # Enforcing architecture rules with pest-plugin-arch-rails
 
 This project has `dashworthy/pest-plugin-arch-rails` installed. It registers
-eighteen expectations onto Pest's architecture plugin. They compose with any
+twenty-two expectations onto Pest's architecture plugin. They compose with any
 `arch()` chain; there is no separate DSL. `toMatchGateAbilities()` is the
 exception: its subject is the list of permission names, not a selection of
 classes.
@@ -182,10 +178,9 @@ too, and a helper that queries is still a query the controller should run).
 Under `toFetchNothing()`, a validation rule or an after-validator reads only
 the values passed into it. A check that must hold when the write runs belongs
 in a precondition of the write's action, which reads under the action's lock;
-a check in the request runs before that lock. Move the check there, or pass
-the loaded value in from the form request. A query builder passed in
-(`$this->gridViews->count()`) still queries, so pass the loaded count or
-collection instead.
+a check in the request runs before that lock. Move the check there. A query
+builder passed in (`$this->gridViews->count()`) still queries, so it is no
+way around the rule.
 
 ## Test coverage with `toHaveTests()`
 

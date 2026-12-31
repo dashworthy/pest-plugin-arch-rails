@@ -319,11 +319,11 @@ The fix the failure gives depends on the class:
   eager-loading the relations the resource reads, and pass it in.
 - A class implementing `ValidationRule`, or the older `Rule` or
   `InvokableRule`: move the check into a precondition of the write's action,
-  which reads under the action's lock, or pass the loaded value in from the
-  form request.
-- Any other class, such as an after-validator: pass in the data it reads,
-  loaded by its caller. A check that must hold when a write runs belongs in a
-  precondition of the write's action.
+  which reads under the action's lock. A check in the request runs before that
+  lock, so another request can change the row in between.
+- Any other class, such as an after-validator: move a check that must hold
+  when a write runs into a precondition of the write's action. Otherwise pass
+  in the data it reads, loaded by its caller.
 
 ### What static analysis cannot see
 

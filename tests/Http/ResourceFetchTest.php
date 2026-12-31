@@ -105,7 +105,7 @@ it('reports a query it was given, but not the query a callback of that query is 
 
 it('tells a rule to move its check into a precondition of the action', function (string $rule) {
     expect((new ResourceFetchInspector)(objectDescription($rule)))
-        ->toEndWith("Move the check into a precondition of the write's action, which reads under the action's lock, or pass the loaded value in from the form request.");
+        ->toEndWith("Move the check into a precondition of the write's action, which reads under the action's lock.");
 })->with([
     'ValidationRule' => QueryingRule::class,
     'Rule' => LegacyQueryingRule::class,
@@ -114,7 +114,7 @@ it('tells a rule to move its check into a precondition of the action', function 
 
 it('tells a class with no base type, such as an after-validator, to be given its data', function () {
     expect((new ResourceFetchInspector)(objectDescription(QueryingAfterValidator::class)))
-        ->toBe('Expecting '.QueryingAfterValidator::class.' to fetch nothing, but __invoke() calls OrderLine::query() on line '.lineOf(QueryingAfterValidator::class, 'OrderLine::query()').". Pass in the data it reads, loaded by its caller. A check that must hold when a write runs belongs in a precondition of the write's action.");
+        ->toBe('Expecting '.QueryingAfterValidator::class.' to fetch nothing, but __invoke() calls OrderLine::query() on line '.lineOf(QueryingAfterValidator::class, 'OrderLine::query()').". Move a check that must hold when a write runs into a precondition of the write's action, which reads under the action's lock. Otherwise pass in the data it reads, loaded by its caller.");
 });
 
 it('checks the rules and after-validators an arch chain selects', function () {
