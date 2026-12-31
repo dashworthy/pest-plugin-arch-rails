@@ -239,9 +239,10 @@ passes cannot return a raw array, a model or a `JsonResponse`.
 - Your resource classes are recognised even where the framework is not
   installed: their parents are read from source through Composer.
 
-## API resources fetch nothing
+## Resources, rules and after-validators fetch nothing
 
 ```php
+use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 arch('every API resource only shapes what it was given')
@@ -249,11 +250,37 @@ arch('every API resource only shapes what it was given')
     ->classes()
     ->extending(JsonResource::class)
     ->toFetchNothing();
+
+arch('every validation rule reads only what it was given')
+    ->expect('App')
+    ->classes()
+    ->implementing(ValidationRule::class)
+    ->toFetchNothing();
+
+arch('every after-validator reads only what it was given')
+    ->expect([
+        'App\Domains\Orders\AfterValidators',
+        'App\Domains\Billing\AfterValidators',
+    ])
+    ->classes()
+    ->toFetchNothing();
 ```
 
-A resource shapes data its caller already loaded. `toFetchNothing()` reads
-every method, with the closures inside it, and every trait the resource uses,
-and fails when the resource:
+A resource shapes data its caller already loaded. A validation rule and an
+after-validator (the invokable classes a form request's `after()` returns)
+read no stored state either: a check that has to hold when a write runs reads
+under the write's lock, in a precondition of the write's action. A check in
+the request runs before that lock, so another request can change the row in
+between.
+
+An after-validator has no base type to select it by, and Pest's arch has no
+suffix selector, so list the namespaces that hold them. A second `arch()` call
+on the same namespaces with `->toHaveSuffix('AfterValidator')` keeps anything
+else out of them. Select a rule written to the older contracts with
+`->implementing(Rule::class)` or `->implementing(InvokableRule::class)`.
+
+`toFetchNothing()` reads every method, with the closures inside it, and every
+trait the class uses, and fails when the class:
 
 - calls a static method on a model (`Order::find()`, `Order::where()`, even
   `Order::statuses()`), or `::query()` on any class;
@@ -264,23 +291,39 @@ and fails when the resource:
   `toBase()`, `fresh()` or `refresh()`, on any receiver;
 - calls a relationship method with no arguments, such as
   `$this->lines()` or `$order->user()`, whether or not `->count()`,
-  `->first()` or another terminal call follows: the call itself builds a
-  query.
+  `->exists()` or another terminal call follows: the call itself builds a
+  query;
+- calls any method on a query it was given: a property or method parameter
+  whose declared type is a query builder (`Illuminate\Database\Eloquent\Builder`,
+  `Illuminate\Database\Query\Builder` or a relation), such as
+  `$this->gridViews->count()`, or on a `clone` of one.
 
 A relationship method is a public method of a model whose declared return type
 extends `Illuminate\Database\Eloquent\Relations\Relation`, and which
-`Model` itself does not have. The models searched are those the resource's file
+`Model` itself does not have. The models searched are those the class's file
 imports, its `@mixin` tag names, and its typed properties and parameters
-(closures' included) declare. A call on a parameter typed as something other
-than a model, such as `$request->user()`, or on `request()` or `auth()`, is
-not a relationship call.
+(closures' included) declare. A call on a parameter or property typed as
+something other than a model, such as `$request->user()` or
+`$this->request->user()`, or on `request()` or `auth()`, is not a
+relationship call. A closure's parameter typed as a query builder, as in
+`->where(fn (Builder $query) => $query->where(...))`, is part of a query the
+class already started, and is not reported again.
 
-Reading a loaded relation as a property (`$this->lines->count()`), calling a
-model method that does not query (`$order->shipped()`), and building a nested
-resource pass.
+Reading a loaded relation as a property (`$this->lines->count()`), counting a
+collection passed in (`$this->skus->count()`), calling a model method that
+does not query (`$order->shipped()`), and building a nested resource pass.
 
-Load the data in the controller instead, eager-loading the relations the
-resource reads, and pass it in.
+The fix the failure gives depends on the class:
+
+- A class extending `JsonResource`: load the data in the controller instead,
+  eager-loading the relations the resource reads, and pass it in.
+- A class implementing `ValidationRule`, or the older `Rule` or
+  `InvokableRule`: move the check into a precondition of the write's action,
+  which reads under the action's lock, or pass the loaded value in from the
+  form request.
+- Any other class, such as an after-validator: pass in the data it reads,
+  loaded by its caller. A check that must hold when a write runs belongs in a
+  precondition of the write's action.
 
 ### What static analysis cannot see
 
@@ -289,6 +332,8 @@ resource reads, and pass it in.
 - A relation read as a property before it is loaded, which lazy-loads.
 - A helper class that queries (`Figures::for($project)`), and a relationship
   method with no declared return type.
+- A query another class's method returns (`$form->gridViews()->count()`), and
+  a query held in a property or parameter with no declared type.
 
 Pair the rule with a runtime guard for those. One way is a trait on each
 resource that fails a test when a query runs while it resolves:

@@ -2,6 +2,7 @@
 name: enforcing-arch-rails
 description: Use when adding or changing a queued job, notification, mailable, Eloquent model, form request, controller, API resource, query or raw SQL, permission, module directory, or an arch test that demands test coverage, in a project that has dashworthy/pest-plugin-arch-rails installed. The package ships eighteen Pest expectations that enforce dispatch, table-naming, mass-assignment, channel, mail-template, authorization, form-request, validation-exception placement, resource-action naming, API-resource, resource-shaping, SQL-placement, directory and test-coverage conventions; this skill says which verb covers which case, how to read a failure, and how to scope or exempt a class.
 description: Use when adding or changing a queued job, notification, mailable, Eloquent model, form request, controller, API resource, query or raw SQL, permission, module directory, or an arch test that demands test coverage, in a project that has dashworthy/pest-plugin-arch-rails installed. The package ships eighteen Pest expectations that enforce dispatch, table-naming, mass-assignment, channel, mail-template, authorization, form-request, closure-rule, resource-action naming, API-resource, resource-shaping, SQL-placement, directory and test-coverage conventions; this skill says which verb covers which case, how to read a failure, and how to scope or exempt a class.
+description: Use when adding or changing a queued job, notification, mailable, Eloquent model, form request, validation rule, after-validator, controller, API resource, query or raw SQL, permission, module directory, or an arch test that demands test coverage, in a project that has dashworthy/pest-plugin-arch-rails installed. The package ships eighteen Pest expectations that enforce dispatch, table-naming, mass-assignment, channel, mail-template, authorization, form-request, resource-action naming, API-resource, resource-shaping, stateless-validation, SQL-placement, directory and test-coverage conventions; this skill says which verb covers which case, how to read a failure, and how to scope or exempt a class.
 ---
 
 # Enforcing architecture rules with pest-plugin-arch-rails
@@ -29,6 +30,7 @@ classes.
 | a controller's name or its public actions | `toUseResourceVerbs()` |
 | an API controller | `toReturnJsonResources()` |
 | an API resource | `toFetchNothing()` and `toWordNothing()` |
+| a validation rule or an after-validator | `toFetchNothing()` |
 | a query, raw SQL, a join or a union | `toWriteNoSql($allowedIn)` |
 | a permission, or a new `Gate::allows()` check | `expect($permissionNames)->toMatchGateAbilities($directories)` |
 | a permission checked with a model (`Gate::allows('x', $project)`) | `expect($permissionNames)->toMatchGateAbilities($directories, withArguments: true)` |
@@ -148,6 +150,16 @@ A failure names the method, the line and the call, such as
 line; do not move the code into a trait or helper to hide it (traits are read
 too, and a helper that queries is still a query the controller should run).
 
+## Rules and after-validators read what they are given
+
+Under `toFetchNothing()`, a validation rule or an after-validator reads only
+the values passed into it. A check that must hold when the write runs belongs
+in a precondition of the write's action, which reads under the action's lock;
+a check in the request runs before that lock. Move the check there, or pass
+the loaded value in from the form request. A query builder passed in
+(`$this->gridViews->count()`) still queries, so pass the loaded count or
+collection instead.
+
 ## Test coverage with `toHaveTests()`
 
 ```php
@@ -196,6 +208,10 @@ narrow the layer with `->ignoring(...)`.
 - `toThrowNoValidationExceptions()` reads `->validate()` only on a validator
   it can see made in the same method; one on an injected or passed-in object
   is not read.
+  relation read as a property before it is loaded, a helper class that
+  queries, or a query another class's method returns. Pair it with a runtime
+  guard such as `Model::preventLazyLoading()` or a `DB::listen()` check while
+  the class runs in tests.
 - `toWriteNoSql()` reads only upper-case SQL text in strings, and does not read
   enums unless a rule selects them.
 - Configuration mistakes in a rule (a `**` wildcard, an empty suffix, an

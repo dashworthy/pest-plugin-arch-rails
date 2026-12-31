@@ -70,3 +70,25 @@ namespace Illuminate\Foundation\Http {
         }
     }
 }
+
+namespace Illuminate\Http\Resources\Json {
+    if (! class_exists(JsonResource::class)) {
+        class JsonResource
+        {
+            public $resource;
+
+            public function __construct($resource)
+            {
+                $this->resource = $resource;
+            }
+        }
+    }
+
+    if (! class_exists(ResourceCollection::class)) {
+        class ResourceCollection extends JsonResource {}
+    }
+
+    if (! class_exists(AnonymousResourceCollection::class)) {
+        class AnonymousResourceCollection extends ResourceCollection {}
+    }
+}
