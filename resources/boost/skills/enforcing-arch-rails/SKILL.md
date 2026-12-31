@@ -1,6 +1,6 @@
 ---
 name: enforcing-arch-rails
-description: Use when adding or changing a queued job, notification, mailable, Eloquent model, form request, controller, API resource, query or raw SQL, permission, module directory, or an arch test that demands test coverage, in a project that has dashworthy/pest-plugin-arch-rails installed. The package ships eighteen Pest expectations that enforce dispatch, table-naming, mass-assignment, channel, mail-template, authorization, form-request, resource-action naming, API-resource, resource-shaping, SQL-placement, directory and test-coverage conventions; this skill says which verb covers which case, how to read a failure, and how to scope or exempt a class.
+description: Use when adding or changing a queued job, notification, mailable, Eloquent model, form request, controller, API resource, query or raw SQL, permission, module directory, or an arch test that demands test coverage, in a project that has dashworthy/pest-plugin-arch-rails installed. The package ships eighteen Pest expectations that enforce dispatch, table-naming, mass-assignment, channel, mail-template, authorization, form-request, validation-exception placement, resource-action naming, API-resource, resource-shaping, SQL-placement, directory and test-coverage conventions; this skill says which verb covers which case, how to read a failure, and how to scope or exempt a class.
 ---
 
 # Enforcing architecture rules with pest-plugin-arch-rails
@@ -23,6 +23,7 @@ classes.
 | an Eloquent model | `toMatchTableName()` and `toGuardMassAssignment()` |
 | a form request | `toAuthorizeWithGate()` |
 | a controller | `toUseFormRequests()` |
+| an action, precondition, model, data object, concern, enum or package class that refuses | `toThrowNoValidationExceptions()` |
 | a controller's name or its public actions | `toUseResourceVerbs()` |
 | an API controller | `toReturnJsonResources()` |
 | an API resource | `toFetchNothing()` and `toWordNothing()` |
@@ -108,6 +109,24 @@ Everywhere else:
 - If a query truly needs SQL, put it in a class the rule allows. Do not add a
   new class to `allowedIn` without asking the user.
 
+## Refusals are not ValidationExceptions
+
+Under `toThrowNoValidationExceptions()`, business logic refuses with any
+other exception, such as `OrderClosed`. Only a controller, form
+request, after-validator or validation rule throws `ValidationException`:
+
+```php
+} catch (OrderClosed $refused) {
+    throw ValidationException::withMessages(['order' => $refused->getMessage()]);
+}
+```
+
+A failure names the method, the line and the call, such as *"check() line 22
+calls ValidationException::withMessages()"*. Throw another exception there and
+catch it at the boundary. Do not move the throw into a trait or helper
+(traits are read too), and do not extend `ValidationException` to name the
+refusal.
+
 ## Resources shape, the controller loads, the frontend words
 
 A resource receives loaded data and returns raw values.
@@ -172,6 +191,9 @@ narrow the layer with `->ignoring(...)`.
   relation read as a property before it is loaded, or a helper class that
   queries. Pair it with a runtime guard such as `Model::preventLazyLoading()`
   or a `DB::listen()` check while the resource resolves in tests.
+- `toThrowNoValidationExceptions()` reads `->validate()` only on a validator
+  it can see made in the same method; one on an injected or passed-in object
+  is not read.
 - `toWriteNoSql()` reads only upper-case SQL text in strings, and does not read
   enums unless a rule selects them.
 - Configuration mistakes in a rule (a `**` wildcard, an empty suffix, an

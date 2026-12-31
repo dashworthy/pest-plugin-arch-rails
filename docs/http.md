@@ -76,6 +76,65 @@ Static methods, constructors and other magic methods, abstract classes, and
 methods inherited from `Illuminate\Routing\Controller` are not checked.
 Validation inside a closure within an action is not read.
 
+## Only the HTTP boundary throws ValidationException
+
+```php
+arch('actions refuse with their own exceptions')
+    ->expect('App\Actions')
+    ->toThrowNoValidationExceptions();
+```
+
+`Illuminate\Validation\ValidationException` is HTTP's: it names form fields.
+A controller, form request, after-validator or validation rule may throw it.
+Business logic (actions, preconditions, models, data objects, concerns, enums,
+package source) refuses with any other exception, and the controller or form
+request turns that refusal into a field's error:
+
+```php
+// the action
+throw new OrderClosed('The order is closed.');
+
+// the controller
+} catch (OrderClosed $refused) {
+    throw ValidationException::withMessages(['order' => $refused->getMessage()]);
+}
+```
+
+`toThrowNoValidationExceptions()` reads every method, with the closures inside
+it, and every trait the class uses, and fails when the class:
+
+- creates one with `new ValidationException(...)`, or calls any static method
+  on it, such as `ValidationException::withMessages()`;
+- passes it to `throw_if()` or `throw_unless()` as `ValidationException::class`
+  or as a class-string;
+- rethrows a caught `ValidationException`, or a parameter typed as one;
+- calls a validator's `validate()` or `validateWithBag()`:
+  `Validator::validate()`, `Validator::make(...)->validate()`,
+  `validator(...)->validate()`, or `->validate()` on a variable the same method
+  assigned from `Validator::make()` or `validator()`;
+- extends `ValidationException`, directly or through a parent.
+
+A subclass of `ValidationException` counts as one. Catching one
+(`catch (ValidationException $e)`), checking for one with `instanceof`, naming
+it in a list such as `dontReport()`, and calling `->fails()` on a validator
+pass. A `->validate()` on any other receiver, such as an injected object, is
+not read: the rule cannot tell it from a method that does not throw.
+
+Names resolve through imports and aliases, so
+`use Illuminate\Validation\ValidationException as Refusal` is still read.
+
+The rule reports the first finding, by line, and points the arch failure at
+it. A finding in a trait names the trait and its line, and points at the
+class. Give each layer its own `arch()` call. The rule reads classes, traits
+and enums alike, so select a layer of concerns or enums by its namespace,
+without `->classes()`, which would leave out traits and enums:
+
+```php
+arch('concerns refuse with their own exceptions')
+    ->expect('App\Domains\*\*\Concerns')
+    ->toThrowNoValidationExceptions();
+```
+
 ## Controllers are named for resource actions
 
 ```php
@@ -323,9 +382,10 @@ checked by a package, as `$alsoChecked`.
   without parsing.
 - A permission listed twice is reported once. A directory that does not exist
   fails the expectation with a readable message.
-- `toFetchNothing()` and `toWordNothing()` list every violation internally
-  and report the first, by line, pointing the arch failure at it. A violation
-  in a trait names the trait and its line, and points at the class.
+- `toFetchNothing()`, `toWordNothing()` and `toThrowNoValidationExceptions()`
+  list every violation internally and report the first, by line, pointing the
+  arch failure at it. A violation in a trait names the trait and its line, and
+  points at the class.
 - `toWordNothing()` cannot tell words from data that happens to contain a
   space or a capital, such as a literal passed to a closure that is not a call
   argument. Move such a value into a constant on another class, or pass it in.
