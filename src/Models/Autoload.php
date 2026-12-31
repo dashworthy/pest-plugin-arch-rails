@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Dashworthy\PestPluginArchRails\Core\Rule;
 use Dashworthy\PestPluginArchRails\Models\MassAssignmentInspector;
+use Dashworthy\PestPluginArchRails\Models\StoredKeyInspector;
 use Dashworthy\PestPluginArchRails\Models\TableNameInspector;
 use Pest\Arch\Contracts\ArchExpectation;
 
@@ -20,4 +21,8 @@ expect()->extend('toMatchTableName', function (): ArchExpectation {
 
 expect()->extend('toGuardMassAssignment', function (): ArchExpectation {
     return Rule::fromInspector($this, new MassAssignmentInspector);
+});
+
+expect()->extend('toStoreKeysNotCopies', function (array $copied = StoredKeyInspector::COPIED, array $relatedPrefixes = StoredKeyInspector::RELATED_PREFIXES): ArchExpectation {
+    return Rule::fromInspector($this, new StoredKeyInspector($copied, $relatedPrefixes));
 });

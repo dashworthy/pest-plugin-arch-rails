@@ -1,14 +1,16 @@
 ## Architecture rules
 
-This project installs `dashworthy/pest-plugin-arch-rails`, which registers eighteen
+This project installs `dashworthy/pest-plugin-arch-rails`, which registers twenty-two
 Pest expectations, grouped by area:
 
 - Messaging: `toBeQueued`, `toBeQueuedAfterCommit`, `toBeSync`,
   `toDeclareNotificationChannels`, `toUseMarkdownMailTemplates`
-- Models: `toMatchTableName`, `toGuardMassAssignment`
-- Http: `toAuthorizeWithGate`, `toUseFormRequests`, `toUseResourceVerbs`,
-  `toReturnJsonResources`, `toFetchNothing`, `toWordNothing`, `toMatchGateAbilities`
+- Models: `toMatchTableName`, `toGuardMassAssignment`, `toStoreKeysNotCopies`
+- Http: `toAuthorizeWithGate`, `toUseFormRequests`, `toBuildNoClosureRules`,
+  `toThrowNoValidationExceptions`, `toUseResourceVerbs`, `toReturnJsonResources`,
+  `toFetchNothing`, `toWordNothing`, `toMatchGateAbilities`
 - Queries: `toWriteNoSql`
+- Concurrency: `toWriteOnlyLockedRows`
 - Modules: `toUseApprovedDirectories`, `toUseDirectorySuffixes`
 - Coverage: `toHaveTests`
 
@@ -35,8 +37,23 @@ Rules:
 - When `toHaveTests()` fails, it names the exact test path to create. Create
   the test at that path. Do not add the class to the `$exempt` list to silence
   it.
+- Where a `toStoreKeysNotCopies()` rule covers a model, store a foreign key
+  to the related row, with `nullOnDelete()`, and read its name and email
+  through the relation. Do not add a `{relation}_name` or `{relation}_email`
+  column, beside the key or in its place, and do not keep one to show a
+  deleted person: a null key reads as a deleted person.
 - Where a `toUseFormRequests()` rule covers a controller, validate in a form
   request. Do not take a plain `Request` or call `->validate()` in the action.
+- Where a `toThrowNoValidationExceptions()` rule covers a class, refuse with
+  any other exception, such as one named for the refusal. Do not create, throw
+  or extend `ValidationException`, or call a validator's `validate()`, there.
+  Let the controller or form request catch the refusal and turn it into a
+  field's error.
+- Where a `toBuildNoClosureRules()` rule covers a form request, write each
+  check Laravel's own rules do not make as a rule class or an after-validator
+  that `after()` returns, and test it on its own. Do not put a closure, a
+  first-class callable or `Closure $fail` in the request, its traits or the
+  helpers `rules()` calls.
 - Where a `toUseResourceVerbs()` rule covers a controller, name an invokable
   controller for a resource action, such as `StoreOrderReviewController`, and
   give a resource controller only `index()` to `destroy()`. Rename a domain
@@ -51,10 +68,18 @@ Rules:
   relationships and the query builder's own methods, or move the query into a
   class the rule's `allowedIn` list names (or one extending it). Do not add a
   class to `allowedIn` to silence the rule.
+- Where a `toWriteOnlyLockedRows()` rule covers an action, re-read every row
+  it writes under a lock in the action itself, such as
+  `$data->project->stories()->lockForUpdate()->findOrFail($data->story->id)`,
+  and write to that variable. Do not write to `$data->story` or a row read
+  without a lock, and do not rely on a lock a precondition took.
 - Where a `toFetchNothing()` rule covers a resource, load data in the
   controller, eager-loading the relations the resource reads, and pass it in.
-  Do not call a model's static methods, `::query()`, `DB`, `load()` or a
-  relationship method such as `$this->lines()` in the resource.
+  Where it covers a validation rule or an after-validator, move a check that
+  must hold when the write runs into a precondition of the write's action,
+  which reads under its lock. In the class, do not call a model's static
+  methods, `::query()`, `DB`, `load()`, a relationship method such as
+  `$this->lines()`, or any method of a query builder passed in.
 - Where a `toWordNothing()` rule covers a resource, return raw values (names,
   ids, counts, seconds, ISO 8601 times, enum values) and write the words in the
   frontend. Do not build sentences, pluralise, format dates for people or

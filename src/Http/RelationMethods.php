@@ -103,7 +103,7 @@ final class RelationMethods
     /**
      * @return list<string>
      */
-    private static function typeNames(?ReflectionType $type): array
+    public static function typeNames(?ReflectionType $type): array
     {
         $members = $type instanceof ReflectionUnionType ? $type->getTypes() : [$type];
 
@@ -116,7 +116,7 @@ final class RelationMethods
     /**
      * @return list<string>
      */
-    private static function nodeTypeNames(?Node $type): array
+    public static function nodeTypeNames(?Node $type): array
     {
         return array_values(array_map(
             fn (Name $name): string => $name->toString(),
@@ -167,10 +167,5 @@ final class RelationMethods
         } catch (Throwable) {
             return false;
         }
-    }
-
-    public static function typedAsNoModel(Param $param): bool
-    {
-        return $param->type instanceof Node && ! array_any(self::nodeTypeNames($param->type), ClassNames::isModel(...));
     }
 }

@@ -46,3 +46,49 @@ namespace Illuminate\Foundation\Validation {
         }
     }
 }
+
+namespace Illuminate\Validation {
+    if (! class_exists(ValidationException::class)) {
+        class ValidationException extends \Exception
+        {
+            public static function withMessages(array $messages): static
+            {
+                return new static('The given data was invalid.');
+            }
+        }
+    }
+}
+
+namespace Illuminate\Foundation\Http {
+    if (! class_exists(FormRequest::class)) {
+        abstract class FormRequest
+        {
+            public function validator(): \Closure
+            {
+                return function (): void {};
+            }
+        }
+    }
+}
+
+namespace Illuminate\Http\Resources\Json {
+    if (! class_exists(JsonResource::class)) {
+        class JsonResource
+        {
+            public $resource;
+
+            public function __construct($resource)
+            {
+                $this->resource = $resource;
+            }
+        }
+    }
+
+    if (! class_exists(ResourceCollection::class)) {
+        class ResourceCollection extends JsonResource {}
+    }
+
+    if (! class_exists(AnonymousResourceCollection::class)) {
+        class AnonymousResourceCollection extends ResourceCollection {}
+    }
+}

@@ -76,6 +76,119 @@ Static methods, constructors and other magic methods, abstract classes, and
 methods inherited from `Illuminate\Routing\Controller` are not checked.
 Validation inside a closure within an action is not read.
 
+## Only the HTTP boundary throws ValidationException
+
+```php
+arch('actions refuse with their own exceptions')
+    ->expect('App\Actions')
+    ->toThrowNoValidationExceptions();
+```
+
+`Illuminate\Validation\ValidationException` is HTTP's: it names form fields.
+A controller, form request, after-validator or validation rule may throw it.
+Business logic (actions, preconditions, models, data objects, concerns, enums,
+package source) refuses with any other exception, and the controller or form
+request turns that refusal into a field's error:
+
+```php
+// the action
+throw new OrderClosed('The order is closed.');
+
+// the controller
+} catch (OrderClosed $refused) {
+    throw ValidationException::withMessages(['order' => $refused->getMessage()]);
+}
+```
+
+`toThrowNoValidationExceptions()` reads every method, with the closures inside
+it, and every trait the class uses, and fails when the class:
+
+- creates one with `new ValidationException(...)`, or calls any static method
+  on it, such as `ValidationException::withMessages()`;
+- passes it to `throw_if()` or `throw_unless()` as `ValidationException::class`
+  or as a class-string;
+- rethrows a caught `ValidationException`, or a parameter typed as one;
+- calls a validator's `validate()` or `validateWithBag()`:
+  `Validator::validate()`, `Validator::make(...)->validate()`,
+  `validator(...)->validate()`, or `->validate()` on a variable the same method
+  assigned from `Validator::make()` or `validator()`;
+- extends `ValidationException`, directly or through a parent.
+
+A subclass of `ValidationException` counts as one. Catching one
+(`catch (ValidationException $e)`), checking for one with `instanceof`, naming
+it in a list such as `dontReport()`, and calling `->fails()` on a validator
+pass. A `->validate()` on any other receiver, such as an injected object, is
+not read: the rule cannot tell it from a method that does not throw.
+
+Names resolve through imports and aliases, so
+`use Illuminate\Validation\ValidationException as Refusal` is still read.
+
+The rule reports the first finding, by line, and points the arch failure at
+it. A finding in a trait names the trait and its line, and points at the
+class. Give each layer its own `arch()` call. The rule reads classes, traits
+and enums alike, so select a layer of concerns or enums by its namespace,
+without `->classes()`, which would leave out traits and enums:
+
+```php
+arch('concerns refuse with their own exceptions')
+    ->expect('App\Domains\*\*\Concerns')
+    ->toThrowNoValidationExceptions();
+## Form requests build no closure rules
+
+```php
+arch('every form request builds no closure rules')
+    ->expect('App\Http\Requests')
+    ->classes()
+    ->extending(FormRequest::class)
+    ->toBuildNoClosureRules();
+```
+
+`toBuildNoClosureRules()` keeps every check Laravel's own rules do not make in a
+named class that is tested on its own: a rule class, or an after-validator that
+`after()` returns. A request fails when it builds:
+
+- a closure written as `function () {}`,
+- a first-class callable, such as `$this->inStock(...)`,
+- a reference to `Closure`, such as a closure rule's `Closure $fail`, or
+- an arrow function placed straight in an array, such as
+  `['required', fn ($attribute, $value, $fail) => ...]`.
+
+An arrow function anywhere else passes: a query constraint such as
+`Rule::exists('orders')->where(fn ($query) => ...)` or an `array_map()`
+callback is an argument to Laravel's rules or to PHP, not a rule.
+
+The rule reads more than the request's own file:
+
+- every trait the request uses, and the traits those traits use;
+- every parent class up to, but not including, `FormRequest`, and their traits;
+- every project class that `rules()` calls a static method on, such as
+  `StockRules::rules()`, or creates with `new`, following the methods those
+  call in turn. A static method is read alone; a class created with `new` is
+  read whole, since its methods are called later.
+
+It does not read a rule class (one that implements `ValidationRule`, `Rule` or
+`InvokableRule`), an after-validator or any other invokable class, a class
+under `vendor/`, or a class reached only from a method other than `rules()`,
+such as `after()` or `toData()`. A closure in one of those is not in the
+request's rules. Calls on a variable other than `$this` are not followed,
+since the class they reach is not known.
+
+The failure names the request and where the closure is:
+
+```text
+Expecting App\Http\Requests\StoreOrderRequest to build no closure rules, but BuildsReferenceRules (a trait it uses) line 14 builds a closure. Make it a rule class or an after-validator.
+```
+
+It points at the closure's line when the closure is in the request's own file,
+and at the request's declaration otherwise. A trait that builds rules for
+something other than a form request can be checked on its own:
+
+```php
+arch('the grid view limits build no closure rules')
+    ->expect(LimitsGridViews::class)
+    ->toBuildNoClosureRules();
+```
+
 ## Controllers are named for resource actions
 
 ```php
@@ -126,9 +239,10 @@ passes cannot return a raw array, a model or a `JsonResponse`.
 - Your resource classes are recognised even where the framework is not
   installed: their parents are read from source through Composer.
 
-## API resources fetch nothing
+## Resources, rules and after-validators fetch nothing
 
 ```php
+use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 arch('every API resource only shapes what it was given')
@@ -136,11 +250,37 @@ arch('every API resource only shapes what it was given')
     ->classes()
     ->extending(JsonResource::class)
     ->toFetchNothing();
+
+arch('every validation rule reads only what it was given')
+    ->expect('App')
+    ->classes()
+    ->implementing(ValidationRule::class)
+    ->toFetchNothing();
+
+arch('every after-validator reads only what it was given')
+    ->expect([
+        'App\Domains\Orders\AfterValidators',
+        'App\Domains\Billing\AfterValidators',
+    ])
+    ->classes()
+    ->toFetchNothing();
 ```
 
-A resource shapes data its caller already loaded. `toFetchNothing()` reads
-every method, with the closures inside it, and every trait the resource uses,
-and fails when the resource:
+A resource shapes data its caller already loaded. A validation rule and an
+after-validator (the invokable classes a form request's `after()` returns)
+read no stored state either: a check that has to hold when a write runs reads
+under the write's lock, in a precondition of the write's action. A check in
+the request runs before that lock, so another request can change the row in
+between.
+
+An after-validator has no base type to select it by, and Pest's arch has no
+suffix selector, so list the namespaces that hold them. A second `arch()` call
+on the same namespaces with `->toHaveSuffix('AfterValidator')` keeps anything
+else out of them. Select a rule written to the older contracts with
+`->implementing(Rule::class)` or `->implementing(InvokableRule::class)`.
+
+`toFetchNothing()` reads every method, with the closures inside it, and every
+trait the class uses, and fails when the class:
 
 - calls a static method on a model (`Order::find()`, `Order::where()`, even
   `Order::statuses()`), or `::query()` on any class;
@@ -151,23 +291,39 @@ and fails when the resource:
   `toBase()`, `fresh()` or `refresh()`, on any receiver;
 - calls a relationship method with no arguments, such as
   `$this->lines()` or `$order->user()`, whether or not `->count()`,
-  `->first()` or another terminal call follows: the call itself builds a
-  query.
+  `->exists()` or another terminal call follows: the call itself builds a
+  query;
+- calls any method on a query it was given: a property or method parameter
+  whose declared type is a query builder (`Illuminate\Database\Eloquent\Builder`,
+  `Illuminate\Database\Query\Builder` or a relation), such as
+  `$this->gridViews->count()`, or on a `clone` of one.
 
 A relationship method is a public method of a model whose declared return type
 extends `Illuminate\Database\Eloquent\Relations\Relation`, and which
-`Model` itself does not have. The models searched are those the resource's file
+`Model` itself does not have. The models searched are those the class's file
 imports, its `@mixin` tag names, and its typed properties and parameters
-(closures' included) declare. A call on a parameter typed as something other
-than a model, such as `$request->user()`, or on `request()` or `auth()`, is
-not a relationship call.
+(closures' included) declare. A call on a parameter or property typed as
+something other than a model, such as `$request->user()` or
+`$this->request->user()`, or on `request()` or `auth()`, is not a
+relationship call. A closure's parameter typed as a query builder, as in
+`->where(fn (Builder $query) => $query->where(...))`, is part of a query the
+class already started, and is not reported again.
 
-Reading a loaded relation as a property (`$this->lines->count()`), calling a
-model method that does not query (`$order->shipped()`), and building a nested
-resource pass.
+Reading a loaded relation as a property (`$this->lines->count()`), counting a
+collection passed in (`$this->skus->count()`), calling a model method that
+does not query (`$order->shipped()`), and building a nested resource pass.
 
-Load the data in the controller instead, eager-loading the relations the
-resource reads, and pass it in.
+The fix the failure gives depends on the class:
+
+- A class extending `JsonResource`: load the data in the controller instead,
+  eager-loading the relations the resource reads, and pass it in.
+- A class implementing `ValidationRule`, or the older `Rule` or
+  `InvokableRule`: move the check into a precondition of the write's action,
+  which reads under the action's lock. A check in the request runs before that
+  lock, so another request can change the row in between.
+- Any other class, such as an after-validator: move a check that must hold
+  when a write runs into a precondition of the write's action. Otherwise pass
+  in the data it reads, loaded by its caller.
 
 ### What static analysis cannot see
 
@@ -176,6 +332,8 @@ resource reads, and pass it in.
 - A relation read as a property before it is loaded, which lazy-loads.
 - A helper class that queries (`Figures::for($project)`), and a relationship
   method with no declared return type.
+- A query another class's method returns (`$form->gridViews()->count()`), and
+  a query held in a property or parameter with no declared type.
 
 Pair the rule with a runtime guard for those. One way is a trait on each
 resource that fails a test when a query runs while it resolves:
@@ -323,9 +481,10 @@ checked by a package, as `$alsoChecked`.
   without parsing.
 - A permission listed twice is reported once. A directory that does not exist
   fails the expectation with a readable message.
-- `toFetchNothing()` and `toWordNothing()` list every violation internally
-  and report the first, by line, pointing the arch failure at it. A violation
-  in a trait names the trait and its line, and points at the class.
+- `toFetchNothing()`, `toWordNothing()` and `toThrowNoValidationExceptions()`
+  list every violation internally and report the first, by line, pointing the
+  arch failure at it. A violation in a trait names the trait and its line, and
+  points at the class.
 - `toWordNothing()` cannot tell words from data that happens to contain a
   space or a capital, such as a literal passed to a closure that is not a call
   argument. Move such a value into a constant on another class, or pass it in.

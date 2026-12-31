@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Dashworthy\PestPluginArchRails\Core\LineFinder;
 use Dashworthy\PestPluginArchRails\Core\Rule;
+use Dashworthy\PestPluginArchRails\Http\ClosureRuleInspector;
 use Dashworthy\PestPluginArchRails\Http\FormRequestInspector;
 use Dashworthy\PestPluginArchRails\Http\GateAbilityInspector;
 use Dashworthy\PestPluginArchRails\Http\GateAuthorizationInspector;
@@ -11,6 +12,7 @@ use Dashworthy\PestPluginArchRails\Http\JsonResourceInspector;
 use Dashworthy\PestPluginArchRails\Http\ResourceFetchInspector;
 use Dashworthy\PestPluginArchRails\Http\ResourceVerbInspector;
 use Dashworthy\PestPluginArchRails\Http\ResourceWordingInspector;
+use Dashworthy\PestPluginArchRails\Http\ValidationExceptionInspector;
 use Pest\Arch\Contracts\ArchExpectation;
 use Pest\Expectation;
 use PHPUnit\Framework\Assert;
@@ -57,6 +59,10 @@ expect()->extend('toUseFormRequests', function (): ArchExpectation {
     return Rule::fromInspector($this, new FormRequestInspector);
 });
 
+expect()->extend('toBuildNoClosureRules', function (): ArchExpectation {
+    return Rule::fromFindings($this, new ClosureRuleInspector);
+});
+
 /*
  | Every public action declares a JsonResource subclass as its return type.
  */
@@ -70,6 +76,10 @@ expect()->extend('toUseResourceVerbs', function (array $verbs = ResourceVerbInsp
 
 expect()->extend('toFetchNothing', function (): ArchExpectation {
     return Rule::fromFindings($this, new ResourceFetchInspector);
+});
+
+expect()->extend('toThrowNoValidationExceptions', function (): ArchExpectation {
+    return Rule::fromFindings($this, new ValidationExceptionInspector);
 });
 
 expect()->extend('toWordNothing', function (bool $allowEnumLabels = true): ArchExpectation {

@@ -22,9 +22,10 @@ registers its own verbs, and has its own page covering usage, configuration and
 edge cases:
 
 - [Messaging](docs/messaging.md): queued jobs, notifications and mailables
-- [Models](docs/models.md): Eloquent table names and mass assignment
+- [Models](docs/models.md): Eloquent table names, mass assignment and stored keys
 - [Http](docs/http.md): form requests, controllers, API resources and permissions
 - [Queries](docs/queries.md): where SQL may be written
+- [Concurrency](docs/concurrency.md): row locks before writes in actions
 - [Modules](docs/modules.md): directory and naming rules for modular (DDD) code
 - [Coverage](docs/coverage.md): every class has a test at the mirrored path
 
@@ -39,14 +40,18 @@ edge cases:
 | [Messaging](docs/messaging.md) | `toUseMarkdownMailTemplates()` | `content()` names a markdown template rather than a plain view |
 | [Models](docs/models.md) | `toMatchTableName()` | an Eloquent model resolves the table its class name implies |
 | [Models](docs/models.md) | `toGuardMassAssignment()` | a model declares `$fillable` or `$guarded`, or relies on the fully guarded default |
+| [Models](docs/models.md) | `toStoreKeysNotCopies($copied, $relatedPrefixes)` | (against the migrated test database) a model's table stores a key to a related row, never a copy of its `name` or `email` such as `reported_by_name` |
 | [Http](docs/http.md) | `toAuthorizeWithGate($expectedAbility)` | what `authorize()` returns depends on a gate check, of the ability `$expectedAbility` derives from the class name when given |
 | [Http](docs/http.md) | `toUseFormRequests()` | every public controller action takes a form request (or no request) and does not validate inline |
+| [Http](docs/http.md) | `toBuildNoClosureRules()` | a form request, its traits and parents, and the classes `rules()` calls build no closure, first-class callable, `Closure` or arrow-function rule |
 | [Http](docs/http.md) | `toReturnJsonResources()` | every public controller action declares a `JsonResource` subclass as its return type |
+| [Http](docs/http.md) | `toThrowNoValidationExceptions()` | the class neither creates, throws nor extends `ValidationException`, and calls no validator's `validate()`: only the HTTP boundary refuses with one |
 | [Http](docs/http.md) | `toUseResourceVerbs()` | every controller is a resource action: an invokable one is named `Index`, `Show`, `Create`, `Store`, `Edit`, `Update` or `Destroy` and then a resource, and every other public action is one of the seven |
-| [Http](docs/http.md) | `toFetchNothing()` | an API resource starts no query: no static model call, `::query()`, `DB` query, `load()` or relationship method call |
+| [Http](docs/http.md) | `toFetchNothing()` | an API resource, validation rule or after-validator starts no query: no static model call, `::query()`, `DB` query, `load()`, relationship method call or call on a query builder it was given |
 | [Http](docs/http.md) | `toWordNothing($allowEnumLabels)` | an API resource returns raw data: no concatenated or literal words, wording functions or human date formats (and, when `$allowEnumLabels` is false, no `->label()` or `->tone()`) |
 | [Http](docs/http.md) | `toMatchGateAbilities($directories, $alsoChecked, $withArguments)` | (on a list of permission names) every permission is checked somewhere (a Gate call, `->can()`, `can:` middleware or `@can`), and every checked ability is a permission |
 | [Queries](docs/queries.md) | `toWriteNoSql($allowedIn)` | the class writes no SQL (raw builder methods, query joins and unions, `DB` queries, `Expression`, SQL text), unless it is or extends one of `$allowedIn` |
+| [Concurrency](docs/concurrency.md) | `toWriteOnlyLockedRows()` | every model row the class writes (`save`, `update`, `delete`, `increment`, a pivot `sync` or `attach` and the rest) is one it read in the same class under `lockForUpdate()` or `sharedLock()`, or created |
 | [Modules](docs/modules.md) | `toUseApprovedDirectories($directories, $beneath)` | every class in a module sits in an approved directory, and is the type that directory names |
 | [Modules](docs/modules.md) | `toUseDirectorySuffixes($suffixes, $beneath)` | a class in a module's directory, however deeply nested, ends in the suffix that directory calls for |
 | [Coverage](docs/coverage.md) | `toHaveTests($map, $suffix, $skip, $exempt)` | every class under a mapped source directory has a test file at the mirrored position |

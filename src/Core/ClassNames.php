@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Dashworthy\PestPluginArchRails\Core;
 
+use Illuminate\Contracts\Database\Query\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use PhpParser\Node;
@@ -14,6 +15,8 @@ use Throwable;
 final class ClassNames
 {
     private const string MODEL = Model::class;
+
+    private const string QUERY_BUILDER = Builder::class;
 
     /**
      * @var list<string>
@@ -56,6 +59,15 @@ final class ClassNames
     {
         try {
             return class_exists($class) && is_a($class, self::MODEL, true);
+        } catch (Throwable) {
+            return false;
+        }
+    }
+
+    public static function isQueryBuilder(string $class): bool
+    {
+        try {
+            return (class_exists($class) || interface_exists($class)) && is_a($class, self::QUERY_BUILDER, true);
         } catch (Throwable) {
             return false;
         }

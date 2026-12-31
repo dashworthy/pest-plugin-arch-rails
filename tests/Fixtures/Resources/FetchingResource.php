@@ -5,14 +5,18 @@ declare(strict_types=1);
 namespace Dashworthy\PestPluginArchRails\Tests\Fixtures\Resources;
 
 use Dashworthy\PestPluginArchRails\Tests\Fixtures\Eloquent\Order;
+use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Facades\DB;
 
 /**
  * @mixin Order
  */
-final class FetchingResource
+final class FetchingResource extends JsonResource
 {
-    public function __construct(public Order $resource, private Order $order) {}
+    public function __construct(Order $resource, private Order $order)
+    {
+        parent::__construct($resource);
+    }
 
     public function staticModelCall(): mixed
     {
