@@ -42,6 +42,7 @@ edge cases:
 | [Http](docs/http.md) | `toAuthorizeWithGate($expectedAbility)` | what `authorize()` returns depends on a gate check, of the ability `$expectedAbility` derives from the class name when given |
 | [Http](docs/http.md) | `toUseFormRequests()` | every public controller action takes a form request (or no request) and does not validate inline |
 | [Http](docs/http.md) | `toReturnJsonResources()` | every public controller action declares a `JsonResource` subclass as its return type |
+| [Http](docs/http.md) | `toUseResourceVerbs()` | every controller is a resource action: an invokable one is named `Index`, `Show`, `Create`, `Store`, `Edit`, `Update` or `Destroy` and then a resource, and every other public action is one of the seven |
 | [Http](docs/http.md) | `toFetchNothing()` | an API resource starts no query: no static model call, `::query()`, `DB` query, `load()` or relationship method call |
 | [Http](docs/http.md) | `toWordNothing($allowEnumLabels)` | an API resource returns raw data: no concatenated or literal words, wording functions or human date formats (and, when `$allowEnumLabels` is false, no `->label()` or `->tone()`) |
 | [Http](docs/http.md) | `toMatchGateAbilities($directories, $alsoChecked, $withArguments)` | (on a list of permission names) every permission is checked somewhere (a Gate call, `->can()`, `can:` middleware or `@can`), and every checked ability is a permission |
