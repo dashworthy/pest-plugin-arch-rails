@@ -11,6 +11,7 @@ use Dashworthy\PestPluginArchRails\Http\JsonResourceInspector;
 use Dashworthy\PestPluginArchRails\Http\ResourceFetchInspector;
 use Dashworthy\PestPluginArchRails\Http\ResourceVerbInspector;
 use Dashworthy\PestPluginArchRails\Http\ResourceWordingInspector;
+use Dashworthy\PestPluginArchRails\Http\ValidationExceptionInspector;
 use Pest\Arch\Contracts\ArchExpectation;
 use Pest\Expectation;
 use PHPUnit\Framework\Assert;
@@ -70,6 +71,10 @@ expect()->extend('toUseResourceVerbs', function (array $verbs = ResourceVerbInsp
 
 expect()->extend('toFetchNothing', function (): ArchExpectation {
     return Rule::fromFindings($this, new ResourceFetchInspector);
+});
+
+expect()->extend('toThrowNoValidationExceptions', function (): ArchExpectation {
+    return Rule::fromFindings($this, new ValidationExceptionInspector);
 });
 
 expect()->extend('toWordNothing', function (bool $allowEnumLabels = true): ArchExpectation {
