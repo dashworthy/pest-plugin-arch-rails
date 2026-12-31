@@ -53,20 +53,25 @@ final readonly class ResourceVerbInspector implements Inspector
         return null;
     }
 
-    private function inspectInvokable(string $class): ?string
+    private function inspectInvokable(string $class): string
     {
-        $resource = preg_replace('/Controller$/', '', $class);
+        $resource = (string) preg_replace('/Controller$/', '', $class);
 
         foreach ($this->verbs as $verb) {
-            if (preg_match('/^'.ucfirst($verb).'\p{Lu}/u', (string) $resource) === 1) {
-                return null;
+            if (preg_match('/^'.ucfirst($verb).'(\p{Lu}.*)$/u', $resource, $matches) === 1) {
+                return sprintf(
+                    'Expecting %s to be a resource controller, but it is invokable. Move __invoke() to %sController::%s().',
+                    $class,
+                    $matches[1],
+                    $verb,
+                );
             }
         }
 
         return sprintf(
-            'Expecting %s to be named for a resource action, but its name starts with none of %s. Name it for what the action does to a resource, as StoreOrderShipmentController names shipping an order.',
+            'Expecting %s to be a resource controller, but it is invokable. Rename __invoke() to %s, on the controller named for the resource it acts on, as OrderReviewController::store() submits an order for review.',
             $class,
-            $this->listed(array_map(ucfirst(...), $this->verbs)),
+            $this->listed(array_map(fn (string $verb): string => $verb.'()', $this->verbs)),
         );
     }
 

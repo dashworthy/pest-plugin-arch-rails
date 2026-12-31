@@ -54,10 +54,10 @@ Rules:
   that `after()` returns, and test it on its own. Do not put a closure, a
   first-class callable or `Closure $fail` in the request, its traits or the
   helpers `rules()` calls.
-- Where a `toUseResourceVerbs()` rule covers a controller, name an invokable
-  controller for a resource action, such as `StoreOrderReviewController`, and
-  give a resource controller only `index()` to `destroy()`. Rename a domain
-  verb such as Submit or Approve into the resource it creates, rather than
+- Where a `toUseResourceVerbs()` rule covers a controller, write a resource
+  controller with only `index()` to `destroy()`, one controller to a resource,
+  and no `__invoke()`. Rename a domain verb such as Submit or Approve into the
+  resource it creates, such as `OrderReviewController::store()`, rather than
   adding the verb to the list.
 - Where a `toReturnJsonResources()` rule covers a controller, give every
   action a `JsonResource` subclass as its return type. Create a resource

@@ -26,7 +26,7 @@ classes.
 | a form request's rules, or a trait or helper that builds them | `toBuildNoClosureRules()` |
 | a controller | `toUseFormRequests()` |
 | an action, precondition, model, data object, concern, enum or package class that refuses | `toThrowNoValidationExceptions()` |
-| a controller's name or its public actions | `toUseResourceVerbs()` |
+| a controller's public actions, or an invokable controller | `toUseResourceVerbs()` |
 | an API controller | `toReturnJsonResources()` |
 | an API resource | `toFetchNothing()` and `toWordNothing()` |
 | a validation rule or an after-validator | `toFetchNothing()` |
