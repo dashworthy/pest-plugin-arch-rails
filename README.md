@@ -43,7 +43,7 @@ edge cases:
 | [Models](docs/models.md) | `toStoreKeysNotCopies($copied, $relatedPrefixes)` | (against the migrated test database) a model's table stores a key to a related row, never a copy of its `name` or `email` such as `reported_by_name` |
 | [Http](docs/http.md) | `toAuthorizeWithGate($expectedAbility)` | what `authorize()` returns depends on a gate check, of the ability `$expectedAbility` derives from the class name when given |
 | [Http](docs/http.md) | `toUseFormRequests()` | every public controller action takes a form request (or no request) and does not validate inline |
-| [Http](docs/http.md) | `toBuildNoClosureRules()` | a form request, its traits and parents, and the classes `rules()` calls build no closure, first-class callable, `Closure` or arrow-function rule |
+| [Http](docs/http.md) | `toBuildNoClosureRules()` | a form request, its traits and parents, and the classes `rules()` calls build no closure, first-class callable, `Closure` or arrow-function rule, build no rule in an arrow function, and hand no arrow function to a rule |
 | [Http](docs/http.md) | `toReturnJsonResources()` | every public controller action declares a `JsonResource` subclass as its return type |
 | [Http](docs/http.md) | `toThrowNoValidationExceptions()` | the class neither creates, throws nor extends `ValidationException`, and calls no validator's `validate()`: only the HTTP boundary refuses with one |
 | [Http](docs/http.md) | `toUseResourceVerbs()` | every controller is a resource controller: each public action is one of `index`, `show`, `create`, `store`, `edit`, `update` and `destroy`, and no controller is invokable |

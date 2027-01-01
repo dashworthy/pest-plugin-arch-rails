@@ -149,13 +149,22 @@ named class that is tested on its own: a rule class, or an after-validator that
 
 - a closure written as `function () {}`,
 - a first-class callable, such as `$this->inStock(...)`,
-- a reference to `Closure`, such as a closure rule's `Closure $fail`, or
+- a reference to `Closure`, such as a closure rule's `Closure $fail`,
 - an arrow function placed straight in an array, such as
-  `['required', fn ($attribute, $value, $fail) => ...]`.
+  `['required', fn ($attribute, $value, $fail) => ...]`,
+- an arrow function that builds a rule, such as
+  `$inTeam = fn (string $table) => Rule::exists($table)->where('team_id', $team->id)`, or
+- an arrow function handed to a rule, such as
+  `Rule::exists('orders')->where(fn ($query) => ...)`,
+  `new Unique('orders')->where(fn ($query) => ...)` or
+  `Rule::forEach(fn ($value) => [...])`.
 
-An arrow function anywhere else passes: a query constraint such as
-`Rule::exists('orders')->where(fn ($query) => ...)` or an `array_map()`
-callback is an argument to Laravel's rules or to PHP, not a rule.
+A rule is a call to `Illuminate\Validation\Rule`, or a `new` object from
+`Illuminate\Validation\Rules`. Give the rule values rather than a callback:
+`Rule::exists('orders')->where('team_id', $team->id)`, or `Rule::in()` over the
+ids a query returns. An arrow function nested inside one that is handed to a rule
+is not reported again. An arrow function that builds no rule passes, such as an
+`array_map()` callback over the input, even inside a rule's arguments.
 
 The rule reads more than the request's own file:
 
