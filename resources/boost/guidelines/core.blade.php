@@ -53,7 +53,9 @@ Rules:
   check Laravel's own rules do not make as a rule class or an after-validator
   that `after()` returns, and test it on its own. Do not put a closure, a
   first-class callable or `Closure $fail` in the request, its traits or the
-  helpers `rules()` calls.
+  helpers `rules()` calls. Do not build a rule in an arrow function, or hand one
+  to a rule: give `Rule::exists()` and `Rule::unique()` their
+  `where('column', $value)`, and `Rule::in()` a list.
 - Where a `toUseResourceVerbs()` rule covers a controller, write a resource
   controller with only `index()` to `destroy()`, one controller to a resource,
   and no `__invoke()`. Rename a domain verb such as Submit or Approve into the
