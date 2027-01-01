@@ -189,25 +189,27 @@ arch('the grid view limits build no closure rules')
     ->toBuildNoClosureRules();
 ```
 
-## Controllers are named for resource actions
+## Controllers are resource controllers
 
 ```php
-arch('every controller is a resource action')
+arch('every controller is a resource controller')
     ->expect('App\Http\Controllers')
     ->toUseResourceVerbs();
 ```
 
 `toUseResourceVerbs()` keeps every controller to the seven resource actions:
-index, show, create, store, edit, update and destroy. An action that does
-something else, such as submitting or approving, becomes a resource of its own:
-submitting an order for review stores a review, so it is
-`StoreOrderReviewController`, not `SubmitOrderController`.
+index, show, create, store, edit, update and destroy. One controller holds a
+resource's actions. An action that does something else, such as submitting or
+approving, becomes a resource of its own: submitting an order for review stores
+a review, so it is `OrderReviewController::store()`, not
+`SubmitOrderController`.
 
-- An invokable controller's name must start with a verb, capitalised, and then
-  name a resource: `StoreOrderReviewController` passes, and
-  `SubmitOrderController`, `StoreController` and `StorefrontController` fail.
-- Every other public action must be named for a verb: a resource controller's
+- Every public action must be named for a verb: a resource controller's
   `index()` to `destroy()` pass, and a public `approve()` beside them fails.
+- An invokable controller fails, whatever its name. When its name starts with a
+  verb, the failure names the action to move it to:
+  `StoreOrderShipmentController` is told to move `__invoke()` to
+  `OrderShipmentController::store()`.
 
 Pass your own list to allow other verbs. Case does not matter:
 

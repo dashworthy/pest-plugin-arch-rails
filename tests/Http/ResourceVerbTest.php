@@ -11,18 +11,23 @@ use Dashworthy\PestPluginArchRails\Tests\Fixtures\ResourceVerbs\StoreOrderShipme
 use Dashworthy\PestPluginArchRails\Tests\Fixtures\ResourceVerbs\SubmitOrderController;
 use PHPUnit\Framework\AssertionFailedError;
 
-it('passes a controller named or built for resource actions', function (string $controller) {
+it('passes a controller built of resource actions', function (string $controller) {
     expect((new ResourceVerbInspector)(objectDescription($controller)))->toBeNull();
 })->with([
-    'invokable store' => StoreOrderShipmentController::class,
-    'invokable destroy' => DestroyOrderLockController::class,
     'resource controller with a private helper' => OrderController::class,
     'abstract controller' => BaseOrderController::class,
 ]);
 
-it('reports an invokable controller whose name starts with no resource verb', function (string $controller, string $name) {
+it('reports an invokable controller named for a resource action, naming the action to move it to', function (string $controller, string $message) {
+    expect((new ResourceVerbInspector)(objectDescription($controller)))->toBe($message);
+})->with([
+    'store' => [StoreOrderShipmentController::class, 'Expecting StoreOrderShipmentController to be a resource controller, but it is invokable. Move __invoke() to OrderShipmentController::store().'],
+    'destroy' => [DestroyOrderLockController::class, 'Expecting DestroyOrderLockController to be a resource controller, but it is invokable. Move __invoke() to OrderLockController::destroy().'],
+]);
+
+it('reports any other invokable controller', function (string $controller, string $name) {
     expect((new ResourceVerbInspector)(objectDescription($controller)))
-        ->toBe("Expecting {$name} to be named for a resource action, but its name starts with none of Index, Show, Create, Store, Edit, Update or Destroy. Name it for what the action does to a resource, as StoreOrderShipmentController names shipping an order.");
+        ->toBe("Expecting {$name} to be a resource controller, but it is invokable. Rename __invoke() to index(), show(), create(), store(), edit(), update() or destroy(), on the controller named for the resource it acts on, as OrderReviewController::store() submits an order for review.");
 })->with([
     'a domain verb' => [SubmitOrderController::class, 'SubmitOrderController'],
     'a bare verb' => [StoreController::class, 'StoreController'],
@@ -38,12 +43,12 @@ it('takes its own verbs, in any case', function () {
     $inspector = new ResourceVerbInspector(['Index', 'APPROVE']);
 
     expect($inspector(objectDescription(ApprovingOrderController::class)))->toBeNull()
-        ->and($inspector(objectDescription(StoreOrderShipmentController::class)))->toContain('starts with none of Index or Approve.');
+        ->and($inspector(objectDescription(OrderController::class)))->toContain('it is none of index or approve.');
 });
 
 it('names a single verb without a list', function () {
     expect((new ResourceVerbInspector(['store']))(objectDescription(SubmitOrderController::class)))
-        ->toContain('starts with none of Store.');
+        ->toContain('Rename __invoke() to store(), on');
 });
 
 it('refuses verbs that would make the rule meaningless', function (array $verbs, string $message) {
@@ -56,9 +61,8 @@ it('refuses verbs that would make the rule meaningless', function (array $verbs,
 ]);
 
 it('registers as an arch expectation', function () {
-    expect(StoreOrderShipmentController::class)->toUseResourceVerbs()->ensureLazyExpectationIsVerified();
-    expect(SubmitOrderController::class)->toUseResourceVerbs(['submit'])->ensureLazyExpectationIsVerified();
+    expect(OrderController::class)->toUseResourceVerbs()->ensureLazyExpectationIsVerified();
 
-    expect(fn () => expect(SubmitOrderController::class)->toUseResourceVerbs()->ensureLazyExpectationIsVerified())
-        ->toThrow(AssertionFailedError::class, 'Expecting SubmitOrderController to be named for a resource action');
+    expect(fn () => expect(StoreOrderShipmentController::class)->toUseResourceVerbs()->ensureLazyExpectationIsVerified())
+        ->toThrow(AssertionFailedError::class, 'Expecting StoreOrderShipmentController to be a resource controller, but it is invokable.');
 });
